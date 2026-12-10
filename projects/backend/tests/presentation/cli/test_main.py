@@ -36,26 +36,23 @@ def test_non_interactive_cli_writes_report_without_prompting(tmp_path: Path) -> 
     assert len(services[0].list_unread()) == 12
 
 
-def test_interactive_cli_records_explicit_review(tmp_path: Path) -> None:
+def test_interactive_cli_opens_menu_without_writing_files(tmp_path: Path) -> None:
     # Given
     path = tmp_path / "morning_report.md"
     history = tmp_path / "digests"
-    repository = JsonDigestRepository(history)
     services = create_services("mock")
 
     # When
     with (
         patch("src.presentation.cli.main.create_services", return_value=services),
         patch("src.presentation.cli.main.create_digest_outputs",
-              return_value=(repository, MarkdownDigestWriter(path))),
-        patch("builtins.input", side_effect=["a", EOFError()]),
+              return_value=(JsonDigestRepository(history), MarkdownDigestWriter(path))),
+        patch("builtins.input", side_effect=["0"]) as terminal_input,
     ):
         code = main(["--provider", "mock"])
 
     # Then
     assert code == 0
-    assert services[0].get("email-01").status.value == "approved"
-    snapshot_path, = history.glob("*.json")
-    snapshot = repository.load(UUID(snapshot_path.stem))
-    assert snapshot.digest.summary in path.read_text(encoding="utf-8")
-    assert snapshot.digest.data.emails[0].status.value == "approved"
+    terminal_input.assert_called_once_with("Choose an action: ")
+    assert not path.exists()
+    assert not history.exists()

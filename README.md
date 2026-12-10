@@ -34,13 +34,24 @@ From `projects/backend/`, run the offline workflow and generate the digest:
 python -m src.presentation.cli --provider mock --no-interactive
 ```
 
-The CLI updates `projects/backend/outputs/morning_report.md` and saves a separate
-JSON snapshot in `projects/backend/data/digests/<uuid>.json` for each run.
+In batch mode, the CLI updates `projects/backend/outputs/morning_report.md`
+and saves a JSON snapshot in `projects/backend/data/digests/<uuid>.json`.
 Each snapshot includes the UTC generation time, summary, review counts, and
-email outcomes. The CLI prints the output locations. Omit
-`--no-interactive` to review drafts. Use `--provider ollama --model llama3.2`
-for a running local Ollama server, or `--provider openai` with
-`OPENAI_API_KEY` set in the backend environment.
+email outcomes.
+
+Omit `--no-interactive` to open the terminal menu:
+
+```bash
+python -m src.presentation.cli --provider mock
+```
+
+Choose **1** to run triage, **2** to review drafts, or **3** to preview the
+digest. Choose **4** to save a JSON snapshot or **5** to export Markdown.
+Choose **0** to exit. The preview uses the current terminal session, and
+files are written only when you choose an export action.
+
+Use `--provider ollama --model llama3.2` for a running local Ollama server,
+or `--provider openai` with `OPENAI_API_KEY` set in the backend environment.
 
 ## Run the API
 

@@ -6,8 +6,9 @@ from ...domain.exceptions.invalid_review_error import InvalidReviewError
 from ...domain.models.triaged_email import TriagedEmail
 
 
-def review_drafts(results: Iterable[TriagedEmail], review: ReviewService) -> None:
-    """Present drafts and record explicit review decisions."""
+def review_drafts(results: Iterable[TriagedEmail], review: ReviewService) -> bool:
+    """Present drafts and return whether a review was recorded."""
+    changed = False
     actions = {"a": "approved", "e": "edited", "s": "skipped"}
     for result in results:
         draft = result.drafting.draft
@@ -24,8 +25,8 @@ def review_drafts(results: Iterable[TriagedEmail], review: ReviewService) -> Non
                     continue
                 text = input("Replacement reply: ") if choice == "e" else None
                 review.review(draft.email_id, actions[choice], text)
+                changed = True
                 break
             except InvalidReviewError as error:
                 print(error)
-            except EOFError:
-                return
+    return changed
