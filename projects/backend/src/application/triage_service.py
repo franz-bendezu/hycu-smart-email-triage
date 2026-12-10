@@ -1,4 +1,6 @@
 """Coordinate email triage through domain ports."""
+from uuid import UUID
+
 from ..domain.models.classification_result import ClassificationResult
 from ..domain.models.draft_reply import DraftReply
 from ..domain.models.drafting_result import DraftingResult
@@ -18,7 +20,7 @@ class TriageService:
     ) -> None:
         self._gateway = gateway
         self._retriever = retriever
-        self._results: dict[str, TriagedEmail] = {}
+        self._results: dict[UUID, TriagedEmail] = {}
 
     def classify_email(self, email: Email) -> ClassificationResult:
         """Return the email's priority and sentiment."""
@@ -48,6 +50,6 @@ class TriageService:
         self._results.update((result.email.id, result) for result in results)
         return results
 
-    def results(self) -> dict[str, TriagedEmail]:
+    def results(self) -> dict[UUID, TriagedEmail]:
         """Return a snapshot of the last successful result for each triaged email."""
         return self._results.copy()

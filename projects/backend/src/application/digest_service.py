@@ -1,5 +1,6 @@
 """Generate the morning digest from inbox and triage state."""
 from collections.abc import Mapping
+from uuid import UUID
 
 from ..domain.models.digest_data import DigestData
 from ..domain.models.digest_email import DigestEmail
@@ -18,7 +19,7 @@ class DigestService:
         self._repository = repository
         self._gateway = gateway
 
-    def generate_digest(self, triage: Mapping[str, TriagedEmail]) -> MorningDigest:
+    def generate_digest(self, triage: Mapping[UUID, TriagedEmail]) -> MorningDigest:
         """Generate the morning digest for the current inbox."""
         rows = []
         for email in self._repository.list_all():

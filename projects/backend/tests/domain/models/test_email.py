@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 import pytest
 
 from src.domain.exceptions.invalid_review_error import InvalidReviewError
-from src.domain.models.email import Email
 from src.domain.models.email_status import EmailStatus
+from tests.email_factory import make_email
 
 
 def test_email_starts_unread_and_preserves_body() -> None:
@@ -14,7 +14,7 @@ def test_email_starts_unread_and_preserves_body() -> None:
     received_at = datetime(2026, 12, 10, tzinfo=timezone.utc)
 
     # When
-    email = Email("one", "sender@example.com", "Hello", body, received_at)
+    email = make_email("sender@example.com", "Hello", body, received_at)
 
     # Then
     assert email.status is EmailStatus.UNREAD
@@ -25,7 +25,7 @@ def test_email_starts_unread_and_preserves_body() -> None:
 
 def test_review_returns_updated_email_without_mutating_original() -> None:
     # Given
-    email = Email("one", "sender@example.com", "Hello", "Original", datetime.now(timezone.utc))
+    email = make_email("sender@example.com", "Hello", "Original", datetime.now(timezone.utc))
 
     # When
     reviewed = email.with_review(EmailStatus.EDITED, "Revised reply")
@@ -41,7 +41,7 @@ def test_review_returns_updated_email_without_mutating_original() -> None:
 @pytest.mark.parametrize(("status", "reply"), [("unread", None), ("sent", None), ("edited", " ")])
 def test_email_rejects_invalid_review(status: str, reply: str | None) -> None:
     # Given
-    email = Email("one", "sender@example.com", "Hello", "Original", datetime.now(timezone.utc))
+    email = make_email("sender@example.com", "Hello", "Original", datetime.now(timezone.utc))
 
     # When / Then
     with pytest.raises(InvalidReviewError):

@@ -1,11 +1,16 @@
 """Test JSON hydration and session-local inbox updates."""
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
+from src.application.import_service import ImportService
 from src.domain.models.email_status import EmailStatus
+from src.domain.models.external_email_identity import ExternalEmailIdentity
 from src.domain.exceptions.email_not_found_error import EmailNotFoundError
 from src.infrastructure.inbox.json_inbox_repository import JsonInboxRepository
 
@@ -49,6 +54,9 @@ def test_save_keeps_reviews_in_the_current_repository(tmp_path: Path) -> None:
     [
         ({"body": None}, "body"),
         ({"id": " "}, "id"),
+        ({"id": "email-01"}, "UUID"),
+        ({"external_identity": None}, "external_identity"),
+        ({"external_identity": {"provider": "fixture"}}, "external_identity"),
         ({"received_at": "2026-12-10T08:00:00"}, "timezone"),
         ({"received_at": "yesterday"}, "isoformat"),
         ({"status": "sent"}, "EmailStatus"),
@@ -84,4 +92,46 @@ def test_lookup_rejects_unknown_id() -> None:
 
     # When / Then
     with pytest.raises(EmailNotFoundError):
-        repository.get("missing")
+        repository.get(uuid4())
+
+
+def test_rejects_duplicate_source_identity(tmp_path: Path) -> None:
+    # Given
+    record = json.loads(_SAMPLE.read_text(encoding="utf-8"))[0]
+    path = tmp_path / "emails.json"
+    path.write_text(json.dumps([record, record | {"id": str(uuid4())}]), encoding="utf-8")
+
+    # When / Then
+    with pytest.raises(ValueError, match="Duplicate external email identity"):
+        JsonInboxRepository(path)
+
+
+def test_concurrent_imports_reuse_id_and_preserve_later_review(tmp_path: Path) -> None:
+    # Given
+    path = tmp_path / "emails.json"
+    path.write_text("[]", encoding="utf-8")
+    repository = JsonInboxRepository(path)
+    importer = ImportService(repository)
+    source = ExternalEmailIdentity("source", "staff", "message")
+    context = {
+        "sender": "a@example.com", "subject": "Hello", "body": "Message",
+        "received_at": datetime(2026, 12, 10, 8, tzinfo=timezone.utc),
+    }
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        futures = [executor.submit(importer.import_email, source, **context) for _ in range(8)]
+        imported = [future.result() for future in futures]
+    reviewed = imported[0].with_review("edited", "Confirmed")
+    repository.save(reviewed)
+
+    # When
+    reimported = importer.import_email(source, **context)
+    others = [
+        importer.import_email(ExternalEmailIdentity("source", "billing", "message"), **context),
+        importer.import_email(ExternalEmailIdentity("another", "staff", "message"), **context),
+    ]
+
+    # Then
+    assert {email.id for email in imported} == {reviewed.id}
+    assert reimported == reviewed
+    assert len({email.id for email in others} | {reviewed.id}) == 3
+    assert len(repository.list_all()) == 3

@@ -1,4 +1,6 @@
 """Behavior tests for drafting outcomes."""
+from uuid import uuid4
+
 import pytest
 
 from src.domain.models.draft_reply import DraftReply
@@ -15,7 +17,7 @@ def test_drafted_outcome_requires_a_reply() -> None:
 
 def test_no_context_outcome_cannot_have_a_reply() -> None:
     # Given
-    draft = DraftReply("one", "Reply", ("Policy",))
+    draft = DraftReply(uuid4(), "Reply", ("Policy",))
 
     # When / Then
     with pytest.raises(ValueError, match="do not match"):

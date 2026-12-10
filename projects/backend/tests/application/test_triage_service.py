@@ -11,11 +11,12 @@ from src.domain.models.email import Email
 from src.domain.ports.inbox_repository import InboxRepository
 from src.domain.ports.knowledge_retriever import KnowledgeRetriever
 from src.domain.ports.llm_gateway import LLMGateway
+from tests.email_factory import make_email
 
 
 @pytest.fixture
 def email() -> Email:
-    return Email("one", "sender@example.com", "Hello", "Hi", datetime.now(timezone.utc))
+    return make_email("sender@example.com", "Hello", "Hi", datetime.now(timezone.utc))
 
 
 def test_returns_gateway_classification(email: Email) -> None:

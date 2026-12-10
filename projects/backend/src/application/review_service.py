@@ -1,4 +1,6 @@
 """Apply human review decisions to inbox messages."""
+from uuid import UUID
+
 from ..domain.models.email import Email
 from ..domain.models.email_status import EmailStatus
 from ..domain.ports.inbox_repository import InboxRepository
@@ -11,7 +13,7 @@ class ReviewService:
         self._repository = repository
 
     def review(
-        self, email_id: str, status: EmailStatus | str, edited_reply: str | None = None
+        self, email_id: UUID, status: EmailStatus | str, edited_reply: str | None = None
     ) -> Email:
         """Validate and save a review, returning the updated message."""
         email = self._repository.get(email_id)

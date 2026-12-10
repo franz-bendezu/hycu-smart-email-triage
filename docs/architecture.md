@@ -19,7 +19,7 @@ The domain is independent of other project layers, external libraries, and file 
 
 ## Email flow
 
-1. **Triage.** The inbox repository loads unread messages from `projects/backend/sample_data/emails.json`. The triage service uses the gateway to classify priority and sentiment.
+1. **Triage.** The inbox repository loads unread messages from `projects/backend/sample_data/emails.json`. Each email has an internal UUID used by the API and a separate provider, mailbox, and message ID used to deduplicate imports within the session. The triage service uses the gateway to classify priority and sentiment.
 2. **Draft.** For Urgent and Action Required messages, the triage service requests up to two relevant chunks from the local TF-IDF index of `projects/backend/sample_data/knowledge_base.md`. When relevant context is available, the gateway builds a grounded `#email` draft.
 3. **Review.** The API or CLI passes Approve, Edit, or Skip to the review service. The service loads the email and delegates validation and the state change to `Email.with_review()`. The inbox repository tracks the outcome and any edited reply for the session.
 4. **Digest.** The digest service builds a typed inbox snapshot and uses the gateway's `#summary` task. The API maps the result to JSON. Explicit API saves and CLI exports use a shared application operation to archive snapshots through the digest repository in `projects/backend/data/digests/`. The CLI also sends the result to the Markdown writer to export `projects/backend/outputs/morning_report.md`.

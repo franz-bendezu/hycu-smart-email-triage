@@ -11,16 +11,16 @@ from src.domain.models.email_status import EmailStatus
 from src.domain.models.priority import Priority
 from src.domain.models.sentiment import Sentiment
 from src.domain.models.drafting_result import DraftingResult
-from src.domain.models.email import Email
 from src.domain.models.triaged_email import TriagedEmail
 from src.domain.models.morning_digest import MorningDigest
 from src.domain.ports.inbox_repository import InboxRepository
 from src.domain.ports.llm_gateway import LLMGateway
+from tests.email_factory import make_email
 
 
 def test_digest_combines_triage_with_current_review_state() -> None:
     # Given
-    email = Email("one", "a@example.com", "Invoice | June", "Need help", datetime.now(timezone.utc))
+    email = make_email("a@example.com", "Invoice | June", "Need help", datetime.now(timezone.utc))
     edited = email.with_review("edited", "See the revised invoice.")
     repository = create_autospec(InboxRepository, instance=True)
     repository.list_all.return_value = [edited]
@@ -29,7 +29,7 @@ def test_digest_combines_triage_with_current_review_state() -> None:
     previous = TriagedEmail(email, ClassificationResult("Action Required", "Neutral"), DraftingResult("no_context"))
 
     # When
-    digest = DigestService(repository, gateway).generate_digest({"one": previous})
+    digest = DigestService(repository, gateway).generate_digest({email.id: previous})
 
     # Then
     data = DigestData((DigestEmail(

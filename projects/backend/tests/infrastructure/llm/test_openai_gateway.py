@@ -7,14 +7,14 @@ import pytest
 from src.domain.models.digest_data import DigestData
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.domain.models.classification_result import ClassificationResult
-from src.domain.models.email import Email
 from src.infrastructure.llm.openai_gateway import OpenAIGateway
 from src.infrastructure.llm.prompts import build_classification_prompt, build_email_prompt, build_summary_prompt
+from tests.email_factory import make_email
 
 
 def test_classifies_with_chat_completions() -> None:
     # Given
-    email = Email("one", "a@example.com", "Update", "Success", datetime.now(timezone.utc))
+    email = make_email("a@example.com", "Update", "Success", datetime.now(timezone.utc))
     gateway = OpenAIGateway("test-token", "gpt-4o-mini")
     response = {"choices": [{"message": {"content": '{"priority":"FYI","sentiment":"Positive"}'}}]}
 
@@ -45,7 +45,7 @@ def test_rejects_missing_text(response: object) -> None:
 
 def test_draft_sends_shared_grounded_prompt() -> None:
     # Given
-    email = Email("one", "a@example.com", "Invite", "Help", datetime.now(timezone.utc))
+    email = make_email("a@example.com", "Invite", "Help", datetime.now(timezone.utc))
     gateway = OpenAIGateway("test-token", "gpt-4o-mini")
     chunks = ("## Invites\nInvites expire after 24 hours.",)
     response = {"choices": [{"message": {"content": "Grounded reply"}}]}

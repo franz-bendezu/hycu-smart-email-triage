@@ -9,6 +9,7 @@ This project is built iteratively, one plan at a time.
 4. [`plan-4.md`](plan-4.md) — Digest, API, and CLI (`[x] Implemented`)
 5. [`plan-5.md`](plan-5.md) — JSON digest history (`[x] Implemented`)
 6. [`plan-6.md`](plan-6.md) — Interactive terminal review menu (`[x] Implemented`)
+7. [`plan-7.md`](plan-7.md) — Internal and external email identity (`[x] Implemented`)
 
 ## Workflow per Plan
 1. Review the User Story and Gherkin scenarios in the active `plan-X.md`.

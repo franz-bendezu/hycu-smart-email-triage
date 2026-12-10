@@ -2,7 +2,7 @@
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -35,6 +35,7 @@ def test_triage_review_and_digest_show_same_recorded_edit(client: TestClient, tm
     path = tmp_path / "morning_report.md"
     path.write_text("Existing report", encoding="utf-8")
     first = triage.json()[0]
+    assert UUID(first["email_id"]) == UUID(first["draft"]["email_id"])
     assert first["priority"] == "Urgent"
     assert first["draft"]["knowledge_chunks"]
 
@@ -69,12 +70,15 @@ def test_invalid_reviews_preserve_inbox_state(client: TestClient) -> None:
     path = f"/emails/{first['email_id']}/review"
 
     # When
-    unknown = client.post("/emails/unknown/review", json={"status": "approved"})
+    unknown = client.post(f"/emails/{uuid4()}/review", json={"status": "approved"})
     missing_text = client.post(path, json={"status": "edited"})
     unsupported = client.post(path, json={"status": "unread"})
 
     # Then
-    assert [unknown.status_code, missing_text.status_code, unsupported.status_code] == [404, 422, 422]
+    malformed = client.post("/emails/email-01/review", json={"status": "approved"})
+    assert [unknown.status_code, missing_text.status_code, unsupported.status_code, malformed.status_code] == [
+        404, 422, 422, 422,
+    ]
     assert client.post("/triage").json()[0]["status"] == "unread"
 
 

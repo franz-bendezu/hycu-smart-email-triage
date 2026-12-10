@@ -16,7 +16,7 @@ def test_review_invalidates_preview_without_writing_files(
 ) -> None:
     # Given
     inbox, triage, review, digest = create_services("mock")
-    first = inbox.get("email-01")
+    first = inbox.list_unread()[0]
     history = tmp_path / "digests"
     report = tmp_path / "morning_report.md"
 

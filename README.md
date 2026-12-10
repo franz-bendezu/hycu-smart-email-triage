@@ -66,13 +66,14 @@ Open the interactive API documentation at <http://localhost:8000/docs>.
 ```bash
 curl -fsS http://localhost:8000/health
 curl -fsS -X POST http://localhost:8000/triage
-curl -fsS -X POST http://localhost:8000/emails/email-01/review \
+curl -fsS -X POST http://localhost:8000/emails/b437c22c-0017-58f6-99e4-9fa517776e51/review \
   -H 'Content-Type: application/json' \
   -d '{"status":"edited","edited_reply":"We have opened an incident."}'
 curl -fsS -X POST http://localhost:8000/digest
 ```
 
-The review endpoint accepts `approved`, `edited`, or `skipped`. Edits require
+Use the `email_id` UUID returned by triage in the review URL. The example uses
+the first sample email's UUID. The review endpoint accepts `approved`, `edited`, or `skipped`. Edits require
 `edited_reply`. Reviews are recorded locally. The API keeps review and triage
 state in memory for the life of the app instance. The digest endpoint returns
 JSON with `summary`, `counts`, and `emails`. To save a JSON snapshot of the

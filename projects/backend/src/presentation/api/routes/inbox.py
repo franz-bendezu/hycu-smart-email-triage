@@ -1,5 +1,6 @@
 """HTTP adapters for inbox triage and review."""
 from typing import ContextManager
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
 
@@ -39,7 +40,7 @@ def create_inbox_router(
         ]
 
     @router.post("/emails/{email_id}/review")
-    def review_email(email_id: str, payload: ReviewRequest) -> dict[str, str | None]:
+    def review_email(email_id: UUID, payload: ReviewRequest) -> dict[str, str | None]:
         try:
             with workflow_lock:
                 email = review.review(email_id, payload.status, payload.edited_reply)
@@ -47,6 +48,6 @@ def create_inbox_router(
             raise HTTPException(status_code=404, detail="Email not found") from error
         except InvalidReviewError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
-        return {"email_id": email.id, "status": email.status.value, "edited_reply": email.edited_reply}
+        return {"email_id": str(email.id), "status": email.status.value, "edited_reply": email.edited_reply}
 
     return router

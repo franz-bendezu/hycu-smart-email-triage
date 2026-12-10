@@ -38,7 +38,7 @@ def test_mock_reports_unsupported_prompt() -> None:
 
 def test_mock_drafts_deterministically_from_indexed_policy() -> None:
     # Given
-    email = JsonInboxRepository().get("email-01")
+    email = JsonInboxRepository().list_unread()[0]
     service = TriageService(MockGateway(), TfidfRetriever())
     classification = service.classify_email(email)
 

@@ -1,5 +1,6 @@
 """Exercise inbox reviews through a repository double."""
 from datetime import datetime, timezone
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -8,6 +9,7 @@ from src.domain.models.email import Email
 from src.domain.models.email_status import EmailStatus
 from src.domain.exceptions.email_not_found_error import EmailNotFoundError
 from src.domain.exceptions.invalid_review_error import InvalidReviewError
+from tests.email_factory import make_email
 
 
 class FakeInbox:
@@ -22,7 +24,7 @@ class FakeInbox:
     def list_all(self) -> list[Email]:
         return [self.email]
 
-    def get(self, email_id: str) -> Email:
+    def get(self, email_id: UUID) -> Email:
         if email_id != self.email.id:
             raise EmailNotFoundError(email_id)
         return self.email
@@ -34,7 +36,7 @@ class FakeInbox:
 @pytest.fixture
 def inbox() -> FakeInbox:
     return FakeInbox(
-        Email("one", "sender@example.com", "Hello", "Original", datetime.now(timezone.utc))
+        make_email("sender@example.com", "Hello", "Original", datetime.now(timezone.utc))
     )
 
 
@@ -53,7 +55,7 @@ def test_review_saves_valid_outcome(
     service = ReviewService(inbox)
 
     # When
-    reviewed = service.review("one", status, reply)
+    reviewed = service.review(inbox.email.id, status, reply)
 
     # Then
     assert inbox.email == reviewed
@@ -82,5 +84,5 @@ def test_invalid_review_preserves_inbox(
 
     # When / Then
     with pytest.raises(error):
-        service.review(email_id, status, reply)
+        service.review(uuid4() if email_id == "missing" else inbox.email.id, status, reply)
     assert inbox.email is original

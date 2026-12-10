@@ -1,5 +1,6 @@
 """Interfaces for inbox access."""
 from typing import Protocol
+from uuid import UUID
 
 from ..models.email import Email
 
@@ -15,10 +16,14 @@ class InboxRepository(Protocol):
         """Return all messages, including reviewed messages."""
         ...
 
-    def get(self, email_id: str) -> Email:
+    def get(self, email_id: UUID) -> Email:
         """Return a message or raise EmailNotFoundError."""
         ...
 
     def save(self, email: Email) -> None:
         """Replace an existing message or raise EmailNotFoundError."""
+        ...
+
+    def get_or_add(self, email: Email) -> Email:
+        """Atomically return the matching external email or insert this candidate."""
         ...

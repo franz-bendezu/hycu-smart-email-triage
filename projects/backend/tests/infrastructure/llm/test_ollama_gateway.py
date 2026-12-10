@@ -8,14 +8,14 @@ from src.domain.models.digest_data import DigestData
 from src.domain.exceptions.invalid_classification_error import InvalidClassificationError
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.domain.models.classification_result import ClassificationResult
-from src.domain.models.email import Email
 from src.infrastructure.llm.ollama_gateway import OllamaGateway
 from src.infrastructure.llm.prompts import build_classification_prompt, build_email_prompt, build_summary_prompt
+from tests.email_factory import make_email
 
 
 def test_classifies_with_nonstreaming_request() -> None:
     # Given
-    email = Email("one", "a@example.com", "Invite", "Help", datetime.now(timezone.utc))
+    email = make_email("a@example.com", "Invite", "Help", datetime.now(timezone.utc))
     gateway = OllamaGateway("http://localhost:11434/", "llama3.2")
     response = {"response": '{"priority":"Action Required","sentiment":"Neutral"}'}
 
@@ -33,7 +33,7 @@ def test_classifies_with_nonstreaming_request() -> None:
 
 def test_rejects_invalid_labels() -> None:
     # Given
-    email = Email("one", "a@example.com", "Invite", "Help", datetime.now(timezone.utc))
+    email = make_email("a@example.com", "Invite", "Help", datetime.now(timezone.utc))
     gateway = OllamaGateway("http://localhost:11434", "llama3.2")
     response = {"response": '{"priority":"Other","sentiment":"Neutral"}'}
 
@@ -64,7 +64,7 @@ def test_rejects_invalid_base_url() -> None:
 
 def test_draft_sends_shared_grounded_prompt() -> None:
     # Given
-    email = Email("one", "a@example.com", "Invite", "Help", datetime.now(timezone.utc))
+    email = make_email("a@example.com", "Invite", "Help", datetime.now(timezone.utc))
     gateway = OllamaGateway("http://localhost:11434", "llama3.2")
     chunks = ("## Invites\nInvites expire after 24 hours.",)
     response = {"response": "Grounded reply"}
