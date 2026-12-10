@@ -1,15 +1,37 @@
 """Coordinate email triage through domain ports."""
 from ..domain.models.classification_result import ClassificationResult
+from ..domain.models.draft_reply import DraftReply
+from ..domain.models.drafting_result import DraftingResult
+from ..domain.models.drafting_status import DraftingStatus
 from ..domain.models.email import Email
+from ..domain.ports.knowledge_retriever import KnowledgeRetriever
 from ..domain.ports.llm_gateway import LLMGateway
 
 
 class TriageService:
-    """Classify incoming email through an injected gateway."""
+    """Classify incoming email and coordinate grounded drafting."""
 
-    def __init__(self, gateway: LLMGateway) -> None:
+    def __init__(
+        self, gateway: LLMGateway, retriever: KnowledgeRetriever | None = None
+    ) -> None:
         self._gateway = gateway
+        self._retriever = retriever
 
     def classify_email(self, email: Email) -> ClassificationResult:
         """Return the email's priority and sentiment."""
         return self._gateway.classify(email)
+
+    def draft_reply(self, email: Email, classification: ClassificationResult) -> DraftingResult:
+        """Produce a grounded reply when the priority calls for it."""
+        if not classification.requires_draft:
+            return DraftingResult(DraftingStatus.NOT_REQUIRED)
+
+        if self._retriever is None:
+            raise RuntimeError("Grounded drafting requires a knowledge retriever")
+
+        chunks = tuple(self._retriever.retrieve(f"{email.subject}\n{email.body}"))
+        if not chunks:
+            return DraftingResult(DraftingStatus.NO_CONTEXT)
+
+        reply = DraftReply(email.id, self._gateway.draft(email, chunks), chunks)
+        return DraftingResult(DraftingStatus.DRAFTED, reply)

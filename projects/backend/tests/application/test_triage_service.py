@@ -8,6 +8,7 @@ from src.application.triage_service import TriageService
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.domain.models.classification_result import ClassificationResult
 from src.domain.models.email import Email
+from src.domain.ports.knowledge_retriever import KnowledgeRetriever
 from src.domain.ports.llm_gateway import LLMGateway
 
 
@@ -39,3 +40,70 @@ def test_propagates_gateway_error(email: Email) -> None:
     with pytest.raises(LLMGatewayError, match="provider unavailable"):
         TriageService(gateway).classify_email(email)
     gateway.classify.assert_called_once_with(email)
+
+
+@pytest.mark.parametrize("priority", ["FYI", "Newsletter"])
+def test_ineligible_email_skips_retrieval_and_generation(email: Email, priority: str) -> None:
+    # Given
+    gateway = create_autospec(LLMGateway, instance=True)
+    retriever = create_autospec(KnowledgeRetriever, instance=True)
+    service = TriageService(gateway, retriever)
+
+    # When
+    result = service.draft_reply(email, ClassificationResult(priority, "Neutral"))
+
+    # Then
+    assert result.status == "not_required"
+    assert result.draft is None
+    retriever.retrieve.assert_not_called()
+    gateway.draft.assert_not_called()
+
+
+def test_missing_context_skips_generation(email: Email) -> None:
+    # Given
+    gateway = create_autospec(LLMGateway, instance=True)
+    retriever = create_autospec(KnowledgeRetriever, instance=True)
+    retriever.retrieve.return_value = []
+    service = TriageService(gateway, retriever)
+
+    # When
+    result = service.draft_reply(email, ClassificationResult("Action Required", "Neutral"))
+
+    # Then
+    assert result.status == "no_context"
+    assert result.draft is None
+    retriever.retrieve.assert_called_once_with("Hello\nHi")
+    gateway.draft.assert_not_called()
+
+
+def test_passes_ranked_context_to_gateway(email: Email) -> None:
+    # Given
+    gateway = create_autospec(LLMGateway, instance=True)
+    gateway.draft.return_value = "Grounded reply"
+    retriever = create_autospec(KnowledgeRetriever, instance=True)
+    retriever.retrieve.return_value = ["First excerpt", "Second excerpt"]
+
+    # When
+    result = TriageService(gateway, retriever).draft_reply(
+        email, ClassificationResult("Urgent", "Neutral")
+    )
+
+    # Then
+    gateway.draft.assert_called_once_with(email, ("First excerpt", "Second excerpt"))
+    assert result.status == "drafted"
+    assert result.draft is not None
+    assert result.draft.email_id == email.id
+    assert result.draft.text == "Grounded reply"
+    assert result.draft.knowledge_chunks == ("First excerpt", "Second excerpt")
+
+
+def test_drafting_propagates_provider_failure(email: Email) -> None:
+    # Given
+    gateway = create_autospec(LLMGateway, instance=True)
+    gateway.draft.side_effect = LLMGatewayError("provider unavailable")
+    retriever = create_autospec(KnowledgeRetriever, instance=True)
+    retriever.retrieve.return_value = ["Policy"]
+
+    # When / Then
+    with pytest.raises(LLMGatewayError, match="provider unavailable"):
+        TriageService(gateway, retriever).draft_reply(email, ClassificationResult("Urgent", "Neutral"))

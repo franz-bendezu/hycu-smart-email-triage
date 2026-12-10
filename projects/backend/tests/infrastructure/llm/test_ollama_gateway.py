@@ -9,7 +9,7 @@ from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.domain.models.classification_result import ClassificationResult
 from src.domain.models.email import Email
 from src.infrastructure.llm.ollama_gateway import OllamaGateway
-from src.infrastructure.llm.prompts import build_classification_prompt
+from src.infrastructure.llm.prompts import build_classification_prompt, build_email_prompt
 
 
 def test_classifies_with_nonstreaming_request() -> None:
@@ -58,3 +58,21 @@ def test_rejects_invalid_base_url() -> None:
     # When / Then
     with pytest.raises(LLMGatewayError, match="OLLAMA_BASE_URL"):
         OllamaGateway("file:///tmp/model", "llama3.2")
+
+
+
+def test_draft_sends_shared_grounded_prompt() -> None:
+    # Given
+    email = Email("one", "a@example.com", "Invite", "Help", datetime.now(timezone.utc))
+    gateway = OllamaGateway("http://localhost:11434", "llama3.2")
+    chunks = ("## Invites\nInvites expire after 24 hours.",)
+    response = {"response": "Grounded reply"}
+
+    # When
+    with patch("src.infrastructure.llm.ollama_gateway.post_json", return_value=response) as post:
+        draft = gateway.draft(email, chunks)
+
+    # Then
+    payload = post.call_args.args[2]
+    assert payload["prompt"] == build_email_prompt(email, chunks)
+    assert draft == "Grounded reply"

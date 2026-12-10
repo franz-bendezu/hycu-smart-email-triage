@@ -8,7 +8,7 @@ from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.domain.models.classification_result import ClassificationResult
 from src.domain.models.email import Email
 from src.infrastructure.llm.openai_gateway import OpenAIGateway
-from src.infrastructure.llm.prompts import build_classification_prompt
+from src.infrastructure.llm.prompts import build_classification_prompt, build_email_prompt
 
 
 def test_classifies_with_chat_completions() -> None:
@@ -39,3 +39,21 @@ def test_rejects_missing_text(response: object) -> None:
     with patch("src.infrastructure.llm.openai_gateway.post_json", return_value=response):
         with pytest.raises(LLMGatewayError, match="missing generated text"):
             gateway.generate("prompt")
+
+
+
+def test_draft_sends_shared_grounded_prompt() -> None:
+    # Given
+    email = Email("one", "a@example.com", "Invite", "Help", datetime.now(timezone.utc))
+    gateway = OpenAIGateway("test-token", "gpt-4o-mini")
+    chunks = ("## Invites\nInvites expire after 24 hours.",)
+    response = {"choices": [{"message": {"content": "Grounded reply"}}]}
+
+    # When
+    with patch("src.infrastructure.llm.openai_gateway.post_json", return_value=response) as post:
+        draft = gateway.draft(email, chunks)
+
+    # Then
+    payload = post.call_args.args[2]
+    assert payload["messages"][0]["content"] == build_email_prompt(email, chunks)
+    assert draft == "Grounded reply"

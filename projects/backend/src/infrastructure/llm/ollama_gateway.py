@@ -1,12 +1,14 @@
 """Headless HTTP adapter for Ollama."""
 from urllib.parse import urlsplit
 
+from collections.abc import Sequence
+
 from ...domain.exceptions.llm_gateway_error import LLMGatewayError
 from ...domain.models.classification_result import ClassificationResult
 from ...domain.models.email import Email
 from .classification import parse_classification
 from .http import post_json
-from .prompts import build_classification_prompt
+from .prompts import build_classification_prompt, build_email_prompt
 
 
 class OllamaGateway:
@@ -42,3 +44,7 @@ class OllamaGateway:
     def classify(self, email: Email) -> ClassificationResult:
         """Classify an email using the shared prompt."""
         return parse_classification(self.generate(build_classification_prompt(email)))
+
+    def draft(self, email: Email, knowledge_chunks: Sequence[str]) -> str:
+        """Generate a reply using the shared grounded prompt."""
+        return self.generate(build_email_prompt(email, knowledge_chunks))
