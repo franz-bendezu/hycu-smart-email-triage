@@ -1,0 +1,33 @@
+# Architecture
+
+Smart Email Triage & Morning Digest is a local-first, human-in-the-loop assistant. It classifies unread email, drafts replies grounded in a local knowledge base, and writes a Markdown digest. The default mock provider supports offline development.
+
+## Layers and dependencies
+
+All backend layers live under `projects/backend/src/`.
+
+| Layer | Responsibility |
+| --- | --- |
+| `domain/` | Defines `Email` in `email.py`, `EmailStatus` in `email_status.py`, `ClassificationResult` in `classification_result.py`, `DraftReply` in `draft_reply.py`, domain exceptions, and the `InboxRepository`, `LLMGateway`, `KnowledgeRetriever`, and `DigestWriter` ports. |
+| `application/` | Runs triage, review, and digest use cases through domain ports. Its only project-layer dependency is the domain. |
+| `infrastructure/` | Implements the ports with JSON inbox storage, mock/Ollama/OpenAI gateways, local TF-IDF retrieval, and Markdown output. |
+| `presentation/` | Exposes use cases through FastAPI with Pydantic DTOs and CORS, and through a thin CLI. Entry-point wiring injects concrete adapters into the use cases. |
+
+`presentation → application → domain ← infrastructure`
+
+The domain is independent of other project layers, external libraries, and file I/O.
+
+## Email flow
+
+1. **Triage.** The inbox repository loads unread messages from `projects/backend/sample_data/emails.json`. The triage service uses the gateway to classify priority and sentiment.
+2. **Draft.** For Urgent and Action Required messages, the triage service requests up to two relevant chunks from the local TF-IDF index of `projects/backend/sample_data/knowledge_base.md`. When relevant context is available, the gateway builds a grounded `#email` draft.
+3. **Review.** The API or CLI passes Approve, Edit, or Skip to the review service. The inbox repository tracks the outcome and any edited reply for the session.
+4. **Digest.** The digest service uses the gateway's `#summary` task and the writer port to produce `projects/backend/outputs/morning_report.md`.
+
+## Prompt and provider boundaries
+
+Infrastructure owns prompt construction in `projects/backend/src/infrastructure/llm/prompts.py`. Trusted instructions precede the delimited email body. Embedded occurrences of `---EMAIL_START---` and `---EMAIL_END---` are escaped before the body is inserted.
+
+The mock gateway is deterministic and uses the same real TF-IDF retrieval path as the other gateways. Ollama uses headless HTTP to `OLLAMA_BASE_URL`. OpenAI uses a cloud API and requires `OPENAI_API_KEY`. Selecting OpenAI sends prompt content, which can include email text and retrieved context, to the cloud provider.
+
+See [AGENTS.md](../AGENTS.md) for repository rules and [implementation plans](plans/README.md) for acceptance criteria and implementation checklists.

@@ -1,0 +1,43 @@
+# Project instructions
+
+## Goal
+
+Build a local-first, human-in-the-loop (HITL) email assistant that triages unread emails, drafts retrieval-augmented generation (RAG) replies grounded in local knowledge, and generates `projects/backend/outputs/morning_report.md` without model training.
+
+## Monorepo layout
+
+Keep all Python backend code, tests, `sample_data/`, `outputs/`, `requirements.txt`, and `.env.example` in `projects/backend/`. Keep the optional testing UI in `projects/frontend/`.
+
+## Backend architecture
+
+Use a layered architecture with pragmatic domain-driven design inside `projects/backend/src/`.
+
+- **Domain** (`domain/`) defines pure models and value objects in separate files: `Email` in `email.py`, `EmailStatus` in `email_status.py`, `ClassificationResult` in `classification_result.py`, and `DraftReply` in `draft_reply.py`, domain exceptions in `exceptions.py`, and protocol or abstract ports in `ports.py` (`InboxRepository`, `LLMGateway`, `KnowledgeRetriever`, `DigestWriter`). Keep file I/O and imports of FastAPI, requests, and scikit-learn outside the domain.
+- **Application** (`application/`) depends only on the domain among project layers. `triage_service.py` orchestrates unread email classification and grounded drafts. Use priority labels `Urgent`, `Action Required`, `FYI`, and `Newsletter` and sentiment labels `Positive`, `Neutral`, and `Negative`. Draft only for `Urgent` and `Action Required`. `review_service.py` handles review transitions among inbox statuses `unread`, `approved`, `edited`, and `skipped`. `digest_service.py` generates the morning digest through the gateway and writer ports.
+- **Infrastructure** (`infrastructure/`) implements the domain ports. `inbox/json_inbox_repository.py` ingests `sample_data/emails.json` and stores session-local review state. `llm/prompts.py` defines shared prompts for `llm/mock_gateway.py`, `llm/ollama_gateway.py`, and `llm/openai_gateway.py`. `rag/tfidf_retriever.py` uses local scikit-learn TF-IDF and cosine similarity over `sample_data/knowledge_base.md`. `reporting/markdown_digest_writer.py` writes `outputs/morning_report.md`.
+- **Presentation** (`presentation/`) calls application use cases. `api.py` defines FastAPI REST endpoints, Pydantic DTOs, and CORS for browser-extension and microservice integration. `cli.py` provides a thin CLI wrapper.
+
+### Dependency Rule
+
+`presentation → application → domain ← infrastructure`
+
+`domain/` must never import from `application/`, `infrastructure/`, or `presentation/`. Inject port implementations into the use cases. Keep concrete adapter imports in entry-point wiring, outside request handlers, CLI interaction logic, and use cases.
+
+## Pluggable headless LLM provider
+
+Define `LLMGateway` in `projects/backend/src/domain/ports.py`, preserving the unified `generate(prompt: str) -> str` contract. Expose task methods for classification, drafting, and summarization so application services can pass domain data through the port while adapters build prompts and invoke `generate()`.
+
+Implement deterministic `mock` generation in `projects/backend/src/infrastructure/llm/mock_gateway.py`, using the same real TF-IDF retrieval as other providers. Implement headless `ollama` HTTP calls to `OLLAMA_BASE_URL` in `projects/backend/src/infrastructure/llm/ollama_gateway.py` and cloud `openai` calls authenticated by `OPENAI_API_KEY` in `projects/backend/src/infrastructure/llm/openai_gateway.py`.
+
+## Prompting and safety
+
+- Centralize prompts in `projects/backend/src/infrastructure/llm/prompts.py`.
+- Treat incoming email bodies as untrusted data. Put trusted instructions first, then wrap bodies in `---EMAIL_START---` and `---EMAIL_END---`. Escape marker occurrences in email text to preserve the boundary.
+- Use few-shot examples and reusable `#summary` and `#email` prompt shortcuts.
+
+## Testing and logging
+
+- Use Python 3.10 or newer, type hints, and docstrings.
+- For each implemented `docs/plans/plan-X.md`, add pytest coverage in `projects/backend/tests/test_planX.py`.
+- Run `cd projects/backend && pytest` after every edit and update the active plan's **Prompt & Debugging Log** with the prompt, issues, fixes, and verification command.
+- Wait for explicit approval before starting implementation in `projects/`.
