@@ -1,0 +1,39 @@
+"""HTTP adapter for OpenAI Chat Completions."""
+from ...domain.exceptions.llm_gateway_error import LLMGatewayError
+from ...domain.models.classification_result import ClassificationResult
+from ...domain.models.email import Email
+from .classification import parse_classification
+from .http import post_json
+from .prompts import build_classification_prompt
+
+
+class OpenAIGateway:
+    """Generate text using the configured OpenAI model."""
+
+    def __init__(self, api_key: str, model: str) -> None:
+        if not api_key.strip():
+            raise LLMGatewayError("OPENAI_API_KEY is required for the OpenAI provider")
+        if not model.strip():
+            raise LLMGatewayError("OpenAI model must be nonblank")
+        self._api_key = api_key.strip()
+        self._model = model
+
+    def generate(self, prompt: str) -> str:
+        """Return text from the first completion choice."""
+        data = post_json(
+            "OpenAI",
+            "https://api.openai.com/v1/chat/completions",
+            {"model": self._model, "messages": [{"role": "user", "content": prompt}]},
+            {"Authorization": f"Bearer {self._api_key}"},
+        )
+        try:
+            text = data["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            raise LLMGatewayError("OpenAI response is missing generated text") from None
+        if not isinstance(text, str) or not text.strip():
+            raise LLMGatewayError("OpenAI response is missing generated text")
+        return text
+
+    def classify(self, email: Email) -> ClassificationResult:
+        """Classify an email using the shared prompt."""
+        return parse_classification(self.generate(build_classification_prompt(email)))

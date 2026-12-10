@@ -4,6 +4,7 @@ This project is built iteratively, one plan at a time.
 
 ## Index & Status
 1. [`plan-1.md`](plan-1.md) — Inbox and sample data (`[x] Implemented`)
+2. [`plan-2.md`](plan-2.md) — LLM providers, prompts, and classification (`[x] Implemented`)
 
 ## Workflow per Plan
 1. Review the User Story and Gherkin scenarios in the active `plan-X.md`.
