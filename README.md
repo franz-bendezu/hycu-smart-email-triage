@@ -104,3 +104,25 @@ The response includes the saved snapshot's ID, UTC timestamp, and digest.
 API saves leave `morning_report.md` untouched. The CLI exports Markdown from
 its own session. CORS allows the local frontend on port 8080.
 Set `CORS_ORIGINS` in the server environment to add comma-separated origins.
+
+## Core prompts & debugging
+
+Development followed approved iterations. Prompts to the coding assistant asked
+it to implement one plan at a time, keep business rules in the domain, and verify
+each change with Given/When/Then tests. The [iteration logs](docs/plans/README.md)
+record the implementation prompts, issues, and verification commands.
+
+The application uses three prompt templates:
+
+| Prompt | What it asks the model to do |
+| --- | --- |
+| `#classification` | Use examples to assign a priority and sentiment from the supported labels. Return both as JSON. |
+| `#email` | Draft a reply for human review using the local policy excerpts retrieved for that email. |
+| `#summary` | Extract key points, deadlines, and next actions from bounded email excerpts while preserving recorded review outcomes. |
+
+A live OpenAI batch failed because asking for JSON in the prompt sometimes
+produced a response the parser could not read. The fix enabled JSON mode for
+classification and kept label validation in the domain. A rerun classified all
+12 sample emails and produced matching Markdown and JSON reports. The detailed
+notes are in [Plan 2](docs/plans/plan-2.md#live-openai-classification-format),
+[Plan 3](docs/plans/plan-3.md), and [Plan 10](docs/plans/plan-10.md).
