@@ -5,11 +5,15 @@ from ..application.triage_service import TriageService
 from ..domain.ports.digest_repository import DigestRepository
 from ..domain.ports.digest_writer import DigestWriter
 from ..domain.ports.inbox_repository import InboxRepository
-from ..infrastructure.inbox.provider import create_inbox_repository
-from ..infrastructure.llm import get_provider
+from ..infrastructure.inbox.gmail_limits import GmailLimits
+from ..infrastructure.inbox.provider import create_inbox_repository, inbox_provider_name
+from ..infrastructure.inbox.settings import inbox_settings
+from ..infrastructure.llm import get_provider, llm_provider_name
 from ..infrastructure.rag.tfidf_retriever import TfidfRetriever
 from ..infrastructure.reporting.json_digest_repository import JsonDigestRepository
 from ..infrastructure.reporting.markdown_digest_writer import MarkdownDigestWriter
+
+from .cli.session_info import SessionInfo
 
 
 def create_services(
@@ -40,3 +44,14 @@ def configure_gmail() -> None:
     from ..infrastructure.inbox.gmail_auth import authorize_gmail
 
     authorize_gmail()
+
+
+def describe_cli_session(provider: str | None = None) -> SessionInfo:
+    """Return effective providers and public Gmail settings for the terminal."""
+    settings = inbox_settings()
+    inbox = inbox_provider_name(settings)
+    llm = llm_provider_name(provider, settings)
+    if inbox == "gmail":
+        limits = GmailLimits.from_settings(settings)
+        return SessionInfo(inbox, llm, limits.max_messages, limits.lookback_days)
+    return SessionInfo(inbox, llm)

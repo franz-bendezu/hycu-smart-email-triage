@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from ...domain.exceptions.inbox_provider_error import InboxProviderError
 from ...domain.exceptions.invalid_classification_error import InvalidClassificationError
 from ...domain.exceptions.llm_gateway_error import LLMGatewayError
-from ..composition import create_digest_outputs, create_services
+from ..composition import create_digest_outputs, create_services, describe_cli_session
 from .digest_export import export_digest
 from .menu import run_menu
 
@@ -23,7 +23,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         inbox, triage, review, digest = create_services(options.provider, options.model)
         repository, writer = create_digest_outputs()
         if not options.no_interactive:
-            run_menu(inbox, triage, review, digest, repository, writer)
+            run_menu(
+                inbox, triage, review, digest, repository, writer,
+                session=describe_cli_session(options.provider),
+            )
             return 0
         triage.triage_unread(inbox)
         report = digest.generate_digest(triage.results())

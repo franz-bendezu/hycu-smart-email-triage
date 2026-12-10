@@ -45,10 +45,14 @@ Omit `--no-interactive` to open the terminal menu:
 python -m src.presentation.cli --provider mock
 ```
 
-Choose **1** to run triage, **2** to review drafts, or **3** to preview the
-digest. Choose **4** to save a JSON snapshot or **5** to export Markdown.
-Choose **0** to exit. The preview uses the current terminal session, and
-files are written only when you choose an export action.
+The session panel shows the active inbox and model provider, plus the cap and
+lookback for Gmail. Choose **1** to run triage and view the results table, then
+**2** to review drafts with the source headings and review progress shown.
+Press **b** during review to return to the menu.
+Choose **3** to preview the digest, **4** to save a JSON snapshot, or **5** to
+export Markdown. Press **?** to show the actions again or **0** to exit.
+The preview uses the current terminal session. Files are written when you
+choose a save or export action. Set `NO_COLOR=1` to disable terminal colors.
 
 Use `--provider ollama --model llama3.2` for a running local Ollama server,
 or `--provider openai` with `OPENAI_API_KEY` set in the backend environment.

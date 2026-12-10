@@ -11,6 +11,7 @@ This project is built iteratively, one plan at a time.
 6. [`plan-6.md`](plan-6.md) — Interactive terminal review menu (`[x] Implemented`)
 7. [`plan-7.md`](plan-7.md) — Internal and external email identity (`[x] Implemented`)
 8. [`plan-8.md`](plan-8.md) — Gmail inbox and priority labels (`[x] Implemented`)
+9. [`plan-9.md`](plan-9.md) — Guided terminal inbox review (`[x] Implemented`)
 
 ## Workflow per Plan
 1. Review the User Story and Gherkin scenarios in the active `plan-X.md`.
