@@ -34,7 +34,10 @@ From `projects/backend/`, run the offline workflow and generate the digest:
 python -m src.presentation.cli --provider mock --no-interactive
 ```
 
-Open `projects/backend/outputs/morning_report.md` from the repository root. Omit
+The CLI updates `projects/backend/outputs/morning_report.md` and saves a separate
+JSON snapshot in `projects/backend/data/digests/<uuid>.json` for each run.
+Each snapshot includes the UTC generation time, summary, review counts, and
+email outcomes. The CLI prints the output locations. Omit
 `--no-interactive` to review drafts. Use `--provider ollama --model llama3.2`
 for a running local Ollama server, or `--provider openai` with
 `OPENAI_API_KEY` set in the backend environment.
@@ -61,5 +64,14 @@ curl -fsS -X POST http://localhost:8000/digest
 The review endpoint accepts `approved`, `edited`, or `skipped`. Edits require
 `edited_reply`. Reviews are recorded locally. The API keeps review and triage
 state in memory for the life of the app instance. The digest endpoint returns
-JSON with `summary`, `counts`, and `emails`. Use the CLI to export the Markdown report. CORS allows the local frontend on port 8080.
+JSON with `summary`, `counts`, and `emails`. To save a JSON snapshot of the
+current API session, including its reviews, use:
+
+```bash
+curl -fsS -X POST http://localhost:8000/digest/snapshots
+```
+
+The response includes the saved snapshot's ID, UTC timestamp, and digest.
+API saves leave `morning_report.md` untouched. The CLI exports Markdown from
+its own session. CORS allows the local frontend on port 8080.
 Set `CORS_ORIGINS` in the server environment to add comma-separated origins.

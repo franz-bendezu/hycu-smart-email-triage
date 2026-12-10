@@ -2,12 +2,14 @@
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
 
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.infrastructure.llm.mock_gateway import MockGateway
+from src.infrastructure.reporting.json_digest_repository import JsonDigestRepository
 from src.presentation.api import create_app
 
 
@@ -18,6 +20,8 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         patch("src.presentation.composition.get_provider", return_value=MockGateway()),
         patch("src.presentation.composition.MarkdownDigestWriter",
               side_effect=AssertionError("API must not construct a report writer")),
+        patch("src.presentation.composition.JsonDigestRepository",
+              side_effect=AssertionError("API must not construct a digest repository")),
         TestClient(create_app()) as http_client,
     ):
         yield http_client
@@ -100,3 +104,43 @@ def test_provider_failure_returns_bad_gateway(client: TestClient) -> None:
     # Then
     assert response.status_code == 502
     assert response.json() == {"detail": "provider unavailable"}
+
+
+def test_explicit_save_archives_current_review_without_exporting_markdown(
+    client: TestClient, tmp_path: Path
+) -> None:
+    # Given
+    history = JsonDigestRepository(tmp_path / "digests")
+    first = client.post("/triage").json()[0]
+    reviewed = client.post(
+        f"/emails/{first['email_id']}/review",
+        json={"status": "edited", "edited_reply": "We have opened an incident."},
+    )
+    assert reviewed.status_code == 200
+
+    # When
+    with patch("src.presentation.composition.JsonDigestRepository", return_value=history):
+        response = client.post("/digest/snapshots")
+
+    # Then
+    assert response.status_code == 201
+    archived = response.json()
+    snapshot = history.load(UUID(archived["id"]))
+    assert snapshot.digest.summary == archived["digest"]["summary"]
+    assert archived["digest"]["counts"]["edited"] == 1
+    assert archived["digest"]["emails"][0]["edited_reply"] == "We have opened an incident."
+    assert snapshot.digest.data.emails[0].edited_reply == "We have opened an incident."
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["digests"]
+
+
+def test_snapshot_write_failure_reports_http_error(client: TestClient) -> None:
+    # Given
+    with patch("src.presentation.composition.JsonDigestRepository") as factory:
+        factory.return_value.save.side_effect = OSError("private filesystem path")
+
+        # When
+        response = client.post("/digest/snapshots")
+
+    # Then
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Could not save the digest snapshot"}

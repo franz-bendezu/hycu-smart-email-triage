@@ -4,3 +4,5 @@ __pycache__/
 .env
 *.pyc
 node_modules/
+/projects/backend/data/digests/
+/projects/backend/outputs/morning_report.md

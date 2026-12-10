@@ -6,7 +6,7 @@ Build a local-first, human-in-the-loop (HITL) email assistant that triages unrea
 
 ## Monorepo layout
 
-Keep all Python backend code, tests, `sample_data/`, `outputs/`, `requirements.txt`, and `.env.example` in `projects/backend/`. Keep the optional testing UI in `projects/frontend/`.
+Keep all Python backend code, tests, `sample_data/`, `outputs/`, `requirements.txt`, and `.env.example` in `projects/backend/`. Keep runtime digest snapshots in `projects/backend/data/digests/` and reserve `projects/backend/outputs/` for CLI exports. Keep the optional testing UI in `projects/frontend/`.
 
 ## Backend architecture
 
