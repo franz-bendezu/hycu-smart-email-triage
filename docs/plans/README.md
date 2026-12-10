@@ -7,6 +7,6 @@ This project is built iteratively, one plan at a time.
 
 ## Workflow per Plan
 1. Review the User Story and Gherkin scenarios in the active `plan-X.md`.
-2. Approve and implement the plan along with its `pytest` suite (`tests/test_planX.py`).
+2. After approval, implement the plan with one pytest unit test file per source module. Mirror the source path under `projects/backend/tests/`, prefix the filename with `test_`, and structure each test with Given, When, and Then steps.
 3. Run `cd projects/backend && pytest` to verify all tests pass.
 4. Update the **Prompt & Debugging Log** at the bottom of `plan-X.md` with the prompt used, any issues hit, how they were fixed, and the verification command.

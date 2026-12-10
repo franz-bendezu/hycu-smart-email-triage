@@ -38,6 +38,7 @@ Implement deterministic `mock` generation in `projects/backend/src/infrastructur
 ## Testing and logging
 
 - Use Python 3.10 or newer, type hints, and docstrings.
-- For each implemented `docs/plans/plan-X.md`, add pytest coverage in `projects/backend/tests/test_planX.py`.
+- Give each source module its own pytest unit test file. Mirror its path under `projects/backend/tests/` and prefix the filename with `test_`. For example, test `src/application/review_service.py` in `tests/application/test_review_service.py` (both paths relative to `projects/backend/`).
+- Write behavior-focused unit tests with explicit Given, When, and Then steps in pytest. Use test doubles for port dependencies. Add integration tests separately when a plan calls for them.
 - Run `cd projects/backend && pytest` after every edit and update the active plan's **Prompt & Debugging Log** with the prompt, issues, fixes, and verification command.
 - Wait for explicit approval before starting implementation in `projects/`.
