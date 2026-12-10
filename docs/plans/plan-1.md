@@ -27,18 +27,33 @@ Scenario: Reject an invalid review
 ## Implementation Checklist
 
 Follow the [architecture and dependency rule](../architecture.md#layers-and-dependencies).
-- [ ] Create `projects/backend/sample_data/emails.json` with unique IDs, senders, subjects, bodies, timestamps, and initial unread statuses for 12 realistic messages. Include exactly one prompt-injection example.
-- [ ] Create `projects/backend/sample_data/knowledge_base.md` with headed policy and FAQ sections relevant to the sample emails.
-- [ ] Define `Email` in `projects/backend/src/domain/email.py` and `EmailStatus` in `projects/backend/src/domain/email_status.py`. Support `unread`, `approved`, `edited`, and `skipped`. Define domain errors for missing email IDs and invalid reviews in `projects/backend/src/domain/exceptions.py`.
-- [ ] Define `InboxRepository` in `projects/backend/src/domain/ports.py`. Expose `list_unread()`, `get(email_id)`, and `save(email)` using domain models so the review service can load and save reviewed email state.
-- [ ] Implement `JsonInboxRepository` in `projects/backend/src/infrastructure/inbox/json_inbox_repository.py`. Validate fixture records and unique IDs, preserve raw email bodies so Plan 2 can delimit them at prompt construction, and keep review state in memory for the repository lifetime. Treat the JSON fixture as read-only.
-- [ ] Implement `ReviewService.review()` in `projects/backend/src/application/review_service.py` using the injected repository port. Validate the requested status and require nonblank reply text for an edit before saving the outcome.
-- [ ] Write Given/When/Then pytest unit tests in `projects/backend/tests/domain/test_email.py` and `projects/backend/tests/domain/test_email_status.py` for email and status behavior, `projects/backend/tests/application/test_review_service.py` for all review outcomes and invalid reviews using a repository double, and `projects/backend/tests/infrastructure/inbox/test_json_inbox_repository.py` for the 12-record fixture, raw bodies, malformed records, duplicate IDs, unread filtering, and session-local state. Verify edited reply retention and that invalid reviews preserve state.
-
+- [x] Create `projects/backend/sample_data/emails.json` with unique IDs, senders, subjects, bodies, timestamps, and initial unread statuses for 12 realistic messages. Include exactly one prompt-injection example.
+- [x] Create `projects/backend/sample_data/knowledge_base.md` with headed policy and FAQ sections relevant to the sample emails.
+- [x] Define `Email` in `projects/backend/src/domain/models/email.py` and `EmailStatus` in `projects/backend/src/domain/models/email_status.py`. Support `unread`, `approved`, `edited`, and `skipped`. Define `EmailNotFoundError` in `projects/backend/src/domain/exceptions/email_not_found_error.py` and `InvalidReviewError` in `projects/backend/src/domain/exceptions/invalid_review_error.py`.
+- [x] Define the `InboxRepository` protocol in `projects/backend/src/domain/ports/inbox_repository.py`. Expose `list_unread()`, `get(email_id)`, and `save(email)` using domain models so the review service can load and save reviewed email state.
+- [x] Implement `JsonInboxRepository` in `projects/backend/src/infrastructure/inbox/json_inbox_repository.py`. Validate fixture records and unique IDs, preserve raw email bodies so Plan 2 can delimit them at prompt construction, and keep review state in memory for the repository lifetime. Treat the JSON fixture as read-only.
+- [x] Implement `ReviewService.review()` in `projects/backend/src/application/review_service.py` using the injected repository port. Delegate status and reply validation to `Email.with_review()` and save the returned email. The domain model requires nonblank reply text for an edit and keeps the original email immutable.
+- [x] Write Given/When/Then pytest unit tests in `projects/backend/tests/domain/models/test_email.py` and `projects/backend/tests/domain/models/test_email_status.py` for email and status behavior, `projects/backend/tests/application/test_review_service.py` for all review outcomes and invalid reviews using a repository double, and `projects/backend/tests/infrastructure/inbox/test_json_inbox_repository.py` for the 12-record fixture, raw bodies, malformed records, duplicate IDs, unread filtering, and session-local state. Verify edited reply retention and that invalid reviews preserve state.
 
 ## Prompt & Debugging Log
 
-- **Codex Prompt Used**
-- **Issues / Errors Hit**
-- **Refinement / Fix**
-- **Verification Command**
+### Initial implementation
+
+- **Implementation Prompt** — Implement Plan 1 inside `projects/backend/` following the layered architecture and DDD rules in `AGENTS.md`.
+- **Issues / Errors Hit** — The initial suite failed collection because plain `pytest` could not resolve `src` from nested test directories.
+- **Refinement / Fix** — Added package markers to the mirrored test directories so `pytest` resolves the backend package from the existing `tests` package.
+- **Verification Command** — `cd projects/backend && pytest` (23 passed).
+
+### Domain package reorganization
+
+- **Implementation Prompt** — Organize the domain into subfolders and keep each class and interface in its own file.
+- **Issues / Errors Hit** — The suite passed on the first run after the move.
+- **Refinement / Fix** — Grouped domain modules into `models/`, `exceptions/`, and `ports/`, kept `InboxRepository` as a `Protocol`, and updated imports and test paths.
+- **Verification Command** — `cd projects/backend && pytest` (23 passed).
+
+### Email review behavior
+
+- **Implementation Prompt** — Make the email model own review behavior under the project's DDD approach.
+- **Issues / Errors Hit** — The suite passed on the first run after moving the review rules.
+- **Refinement / Fix** — Moved review validation and state changes to `Email.with_review()`. Kept repository loading and saving in `ReviewService` and added direct model tests.
+- **Verification Command** — `cd projects/backend && pytest` (27 passed).

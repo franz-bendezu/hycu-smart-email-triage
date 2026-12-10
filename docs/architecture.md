@@ -8,7 +8,7 @@ All backend layers live under `projects/backend/src/`.
 
 | Layer | Responsibility |
 | --- | --- |
-| `domain/` | Defines `Email` in `email.py`, `EmailStatus` in `email_status.py`, `ClassificationResult` in `classification_result.py`, `DraftReply` in `draft_reply.py`, domain exceptions, and the `InboxRepository`, `LLMGateway`, `KnowledgeRetriever`, and `DigestWriter` ports. |
+| `domain/` | Defines `Email` in `models/email.py`, `EmailStatus` in `models/email_status.py`, `ClassificationResult` in `models/classification_result.py`, `DraftReply` in `models/draft_reply.py`, and domain exceptions in their own files under `exceptions/`. Each port is a `Protocol` interface in its own module: `ports/inbox_repository.py`, `ports/llm_gateway.py`, `ports/knowledge_retriever.py`, or `ports/digest_writer.py`. |
 | `application/` | Runs triage, review, and digest use cases through domain ports. Its only project-layer dependency is the domain. |
 | `infrastructure/` | Implements the ports with JSON inbox storage, mock/Ollama/OpenAI gateways, local TF-IDF retrieval, and Markdown output. |
 | `presentation/` | Exposes use cases through FastAPI with Pydantic DTOs and CORS, and through a thin CLI. Entry-point wiring injects concrete adapters into the use cases. |
@@ -21,7 +21,7 @@ The domain is independent of other project layers, external libraries, and file 
 
 1. **Triage.** The inbox repository loads unread messages from `projects/backend/sample_data/emails.json`. The triage service uses the gateway to classify priority and sentiment.
 2. **Draft.** For Urgent and Action Required messages, the triage service requests up to two relevant chunks from the local TF-IDF index of `projects/backend/sample_data/knowledge_base.md`. When relevant context is available, the gateway builds a grounded `#email` draft.
-3. **Review.** The API or CLI passes Approve, Edit, or Skip to the review service. The inbox repository tracks the outcome and any edited reply for the session.
+3. **Review.** The API or CLI passes Approve, Edit, or Skip to the review service. The service loads the email and delegates validation and the state change to `Email.with_review()`. The inbox repository tracks the outcome and any edited reply for the session.
 4. **Digest.** The digest service uses the gateway's `#summary` task and the writer port to produce `projects/backend/outputs/morning_report.md`.
 
 ## Prompt and provider boundaries
