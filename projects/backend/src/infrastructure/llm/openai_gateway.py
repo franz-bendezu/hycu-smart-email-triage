@@ -23,10 +23,19 @@ class OpenAIGateway:
 
     def generate(self, prompt: str) -> str:
         """Return text from the first completion choice."""
+        return self._complete(prompt)
+
+    def _complete(self, prompt: str, *, json_mode: bool = False) -> str:
+        payload: dict[str, object] = {
+            "model": self._model,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
         data = post_json(
             "OpenAI",
             "https://api.openai.com/v1/chat/completions",
-            {"model": self._model, "messages": [{"role": "user", "content": prompt}]},
+            payload,
             {"Authorization": f"Bearer {self._api_key}"},
         )
         try:
@@ -39,7 +48,7 @@ class OpenAIGateway:
 
     def classify(self, email: Email) -> ClassificationResult:
         """Classify an email using the shared prompt."""
-        return parse_classification(self.generate(build_classification_prompt(email)))
+        return parse_classification(self._complete(build_classification_prompt(email), json_mode=True))
 
     def draft(self, email: Email, knowledge_chunks: Sequence[str]) -> str:
         """Generate a reply using the shared grounded prompt."""

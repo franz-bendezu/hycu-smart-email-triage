@@ -39,3 +39,10 @@ Follow the [architecture and dependency rule](../architecture.md#layers-and-depe
 - **Issues / Errors Hit** — The backend suite passed with provider HTTP requests mocked.
 - **Refinement / Fix** — Centralized prompt boundaries and response parsing, validated labels in the domain model, and exposed provider failures without falling back to mock.
 - **Verification Command** — `cd projects/backend && pytest` (73 passed).
+
+### Live OpenAI classification format
+
+- **Implementation Prompt** — Fix the live batch failure when classification returns text that cannot be parsed as JSON.
+- **Issues / Errors Hit** — The OpenAI request asked for JSON in the prompt but did not enable JSON mode, and the CLI stopped when a classification response was not valid JSON.
+- **Refinement / Fix** — Enable JSON mode for OpenAI classifications only. Keep domain label validation and request plain text for drafting and summarization.
+- **Verification Command** — `cd projects/backend && pytest -q` (145 passed). The live OpenAI batch command also completed for all 12 sample emails and produced matching Markdown and JSON reports.

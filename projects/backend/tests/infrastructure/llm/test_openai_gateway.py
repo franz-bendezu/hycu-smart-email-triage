@@ -25,7 +25,11 @@ def test_classifies_with_chat_completions() -> None:
     # Then
     post.assert_called_once_with(
         "OpenAI", "https://api.openai.com/v1/chat/completions",
-        {"model": "gpt-4o-mini", "messages": [{"role": "user", "content": build_classification_prompt(email)}]},
+        {
+            "model": "gpt-4o-mini",
+            "messages": [{"role": "user", "content": build_classification_prompt(email)}],
+            "response_format": {"type": "json_object"},
+        },
         {"Authorization": "Bearer test-token"},
     )
     assert result == ClassificationResult("FYI", "Positive")
@@ -57,6 +61,7 @@ def test_draft_sends_shared_grounded_prompt() -> None:
     # Then
     payload = post.call_args.args[2]
     assert payload["messages"][0]["content"] == build_email_prompt(email, chunks)
+    assert "response_format" not in payload
     assert draft == "Grounded reply"
 
 
@@ -73,4 +78,5 @@ def test_summarize_uses_shared_digest_prompt() -> None:
     # Then
     payload = post.call_args.args[2]
     assert payload["messages"][0]["content"] == build_summary_prompt(DigestData(()))
+    assert "response_format" not in payload
     assert summary == "Morning overview"
