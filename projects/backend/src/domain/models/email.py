@@ -8,6 +8,7 @@ from uuid import UUID
 from ..exceptions.invalid_review_error import InvalidReviewError
 from .email_status import EmailStatus
 from .external_email_identity import ExternalEmailIdentity
+from .priority import Priority
 
 
 @dataclass(frozen=True)
@@ -22,6 +23,7 @@ class Email:
     external_identity: ExternalEmailIdentity
     status: EmailStatus = EmailStatus.UNREAD
     edited_reply: str | None = None
+    priority_label: Priority | None = None
 
     def __post_init__(self) -> None:
         """Require a typed internal ID and a complete source identity."""

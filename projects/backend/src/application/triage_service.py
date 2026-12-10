@@ -47,6 +47,8 @@ class TriageService:
         for email in repository.list_unread():
             classification = self.classify_email(email)
             results.append(TriagedEmail(email, classification, self.draft_reply(email, classification)))
+        for result in results:
+            repository.apply_label(result.email.id, result.classification.priority.value)
         self._results.update((result.email.id, result) for result in results)
         return results
 

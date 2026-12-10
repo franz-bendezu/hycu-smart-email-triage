@@ -27,3 +27,7 @@ class InboxRepository(Protocol):
     def get_or_add(self, email: Email) -> Email:
         """Atomically return the matching external email or insert this candidate."""
         ...
+
+    def apply_label(self, email_id: UUID, label: str) -> None:
+        """Apply one supported priority label to an existing email."""
+        ...

@@ -5,6 +5,7 @@ from unittest.mock import create_autospec
 import pytest
 
 from src.application.triage_service import TriageService
+from src.domain.exceptions.inbox_provider_error import InboxProviderError
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.domain.models.classification_result import ClassificationResult
 from src.domain.models.email import Email
@@ -145,3 +146,23 @@ def test_successful_batch_retains_reviewed_email_in_snapshot(email: Email) -> No
     # Then
     assert latest == []
     assert snapshot == {email.id: first[0]}
+
+
+def test_failed_priority_update_keeps_last_successful_snapshot(email: Email) -> None:
+    # Given
+    gateway = create_autospec(LLMGateway, instance=True)
+    gateway.classify.return_value = ClassificationResult("FYI", "Neutral")
+    repository = create_autospec(InboxRepository, instance=True)
+    repository.list_unread.return_value = [email]
+    service = TriageService(gateway)
+    previous = service.triage_unread(repository)
+    repository.apply_label.assert_called_once_with(email.id, "FYI")
+    repository.apply_label.reset_mock()
+    repository.apply_label.side_effect = InboxProviderError("label unavailable")
+    gateway.classify.return_value = ClassificationResult("Newsletter", "Neutral")
+
+    # When / Then
+    with pytest.raises(InboxProviderError, match="label unavailable"):
+        service.triage_unread(repository)
+    repository.apply_label.assert_called_once_with(email.id, "Newsletter")
+    assert service.results() == {email.id: previous[0]}

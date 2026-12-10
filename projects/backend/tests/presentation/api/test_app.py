@@ -7,7 +7,9 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from src.domain.exceptions.inbox_provider_error import InboxProviderError
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
+from src.infrastructure.inbox.json_inbox_repository import JsonInboxRepository
 from src.infrastructure.llm.mock_gateway import MockGateway
 from src.infrastructure.reporting.json_digest_repository import JsonDigestRepository
 from src.presentation.api import create_app
@@ -148,3 +150,16 @@ def test_snapshot_write_failure_reports_http_error(client: TestClient) -> None:
     # Then
     assert response.status_code == 500
     assert response.json() == {"detail": "Could not save the digest snapshot"}
+
+
+def test_mailbox_failure_surfaces_as_bad_gateway(client: TestClient) -> None:
+    # Given
+    error = InboxProviderError("Gmail could not apply the priority label")
+
+    # When
+    with patch.object(JsonInboxRepository, "apply_label", side_effect=error):
+        response = client.post("/triage")
+
+    # Then
+    assert response.status_code == 502
+    assert response.json() == {"detail": "Gmail could not apply the priority label"}

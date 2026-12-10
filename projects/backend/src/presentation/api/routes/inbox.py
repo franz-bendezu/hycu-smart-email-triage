@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from ....application.review_service import ReviewService
 from ....application.triage_service import TriageService
 from ....domain.exceptions.email_not_found_error import EmailNotFoundError
+from ....domain.exceptions.inbox_provider_error import InboxProviderError
 from ....domain.exceptions.invalid_classification_error import InvalidClassificationError
 from ....domain.exceptions.invalid_review_error import InvalidReviewError
 from ....domain.exceptions.llm_gateway_error import LLMGatewayError
@@ -27,7 +28,7 @@ def create_inbox_router(
         try:
             with workflow_lock:
                 results = triage.triage_unread(inbox)
-        except (LLMGatewayError, InvalidClassificationError) as error:
+        except (LLMGatewayError, InvalidClassificationError, InboxProviderError) as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
         return [
             TriageResponse(

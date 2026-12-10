@@ -24,7 +24,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-The example environment selects the mock provider.
+The example environment selects the JSON inbox and mock LLM. For live inbox access, see the [Gmail setup guide](docs/gmail-setup.md).
 
 ## Run the CLI
 

@@ -11,6 +11,7 @@ import pytest
 from src.application.import_service import ImportService
 from src.domain.models.email_status import EmailStatus
 from src.domain.models.external_email_identity import ExternalEmailIdentity
+from src.domain.models.priority import Priority
 from src.domain.exceptions.email_not_found_error import EmailNotFoundError
 from src.infrastructure.inbox.json_inbox_repository import JsonInboxRepository
 
@@ -135,3 +136,21 @@ def test_concurrent_imports_reuse_id_and_preserve_later_review(tmp_path: Path) -
     assert reimported == reviewed
     assert len({email.id for email in others} | {reviewed.id}) == 3
     assert len(repository.list_all()) == 3
+
+
+def test_replaces_priority_label_without_writing_fixture(tmp_path: Path) -> None:
+    # Given
+    path = tmp_path / "emails.json"
+    fixture = _SAMPLE.read_bytes()
+    path.write_bytes(fixture)
+    repository = JsonInboxRepository(path)
+    email = repository.list_unread()[0]
+
+    # When
+    repository.apply_label(email.id, "Urgent")
+    repository.apply_label(email.id, "FYI")
+
+    # Then
+    assert repository.get(email.id).priority_label is Priority.FYI
+    assert repository.get(email.id).status is EmailStatus.UNREAD
+    assert path.read_bytes() == fixture

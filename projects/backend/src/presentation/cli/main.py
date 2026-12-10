@@ -3,6 +3,7 @@ import argparse
 import sys
 from collections.abc import Sequence
 
+from ...domain.exceptions.inbox_provider_error import InboxProviderError
 from ...domain.exceptions.invalid_classification_error import InvalidClassificationError
 from ...domain.exceptions.llm_gateway_error import LLMGatewayError
 from ..composition import create_digest_outputs, create_services
@@ -27,7 +28,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         triage.triage_unread(inbox)
         report = digest.generate_digest(triage.results())
         snapshot_path = export_digest(report, repository, writer)
-    except (OSError, LLMGatewayError, InvalidClassificationError) as error:
+    except (OSError, LLMGatewayError, InvalidClassificationError, InboxProviderError) as error:
         print(f"Unable to finish: {error}", file=sys.stderr)
         return 1
 

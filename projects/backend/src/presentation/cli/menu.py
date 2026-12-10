@@ -5,6 +5,7 @@ from ...application.digest_service import DigestService
 from ...application.digest_snapshot import save_digest_snapshot
 from ...application.review_service import ReviewService
 from ...application.triage_service import TriageService
+from ...domain.exceptions.inbox_provider_error import InboxProviderError
 from ...domain.exceptions.invalid_classification_error import InvalidClassificationError
 from ...domain.exceptions.llm_gateway_error import LLMGatewayError
 from ...domain.models.email_status import EmailStatus
@@ -68,7 +69,7 @@ def run_menu(
                 print("Choose a number from 0 to 5.")
         except EOFError:
             return
-        except (OSError, LLMGatewayError, InvalidClassificationError) as error:
+        except (OSError, LLMGatewayError, InvalidClassificationError, InboxProviderError) as error:
             print(f"Unable to complete the action: {error}", file=sys.stderr)
 
 
