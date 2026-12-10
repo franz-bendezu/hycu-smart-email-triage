@@ -33,6 +33,10 @@ class JsonInboxRepository(InboxRepository):
         """Return unread messages in fixture order."""
         return [email for email in self._emails.values() if email.status is EmailStatus.UNREAD]
 
+    def list_all(self) -> list[Email]:
+        """Return all messages in fixture order."""
+        return list(self._emails.values())
+
     def get(self, email_id: str) -> Email:
         """Return a message by ID."""
         try:

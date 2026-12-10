@@ -25,3 +25,41 @@ cp .env.example .env
 ```
 
 The example environment selects the mock provider.
+
+## Run the CLI
+
+From `projects/backend/`, run the offline workflow and generate the digest:
+
+```bash
+python -m src.presentation.cli --provider mock --no-interactive
+```
+
+Open `projects/backend/outputs/morning_report.md` from the repository root. Omit
+`--no-interactive` to review drafts. Use `--provider ollama --model llama3.2`
+for a running local Ollama server, or `--provider openai` with
+`OPENAI_API_KEY` set in the backend environment.
+
+## Run the API
+
+From `projects/backend/`:
+
+```bash
+python -m uvicorn src.presentation.api:create_app --factory
+```
+
+Open the interactive API documentation at <http://localhost:8000/docs>.
+
+```bash
+curl -fsS http://localhost:8000/health
+curl -fsS -X POST http://localhost:8000/triage
+curl -fsS -X POST http://localhost:8000/emails/email-01/review \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"edited","edited_reply":"We have opened an incident."}'
+curl -fsS -X POST http://localhost:8000/digest
+```
+
+The review endpoint accepts `approved`, `edited`, or `skipped`. Edits require
+`edited_reply`. Reviews are recorded locally. The API keeps review and triage
+state in memory for the life of the app instance. The digest endpoint returns
+JSON with `summary`, `counts`, and `emails`. Use the CLI to export the Markdown report. CORS allows the local frontend on port 8080.
+Set `CORS_ORIGINS` in the server environment to add comma-separated origins.

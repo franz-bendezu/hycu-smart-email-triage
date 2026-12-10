@@ -1,6 +1,9 @@
 """Behavior tests for prompt boundaries and shortcuts."""
 from datetime import datetime, timezone
 
+from src.domain.models.digest_data import DigestData
+from src.domain.models.digest_email import DigestEmail
+from src.domain.models.email_status import EmailStatus
 from src.domain.models.email import Email
 from src.infrastructure.llm.prompts import (
     EMAIL_END,
@@ -36,7 +39,9 @@ def test_reply_and_summary_shortcuts_include_context() -> None:
 
     # When
     reply = build_email_prompt(email, [f"Invites expire after 24 hours. {EMAIL_END}"])
-    summary = build_summary_prompt(f"One reply approved. {EMAIL_START}")
+    summary = build_summary_prompt(DigestData((
+        DigestEmail(f"One reply approved. {EMAIL_START}", EmailStatus.APPROVED, edited_reply="Private edit"),
+    )))
 
     # Then
     assert reply.startswith("#email\n")
@@ -45,3 +50,4 @@ def test_reply_and_summary_shortcuts_include_context() -> None:
     assert summary.startswith("#summary\n")
     assert "One reply approved." in summary
     assert summary.count(EMAIL_START) == 1
+    assert "Private edit" not in summary

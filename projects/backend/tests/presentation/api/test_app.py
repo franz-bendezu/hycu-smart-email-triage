@@ -1,0 +1,102 @@
+"""Verify the local HTTP workflow with an isolated report path."""
+from collections.abc import Iterator
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from src.domain.exceptions.llm_gateway_error import LLMGatewayError
+from src.infrastructure.llm.mock_gateway import MockGateway
+from src.presentation.api import create_app
+
+
+@pytest.fixture
+def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    monkeypatch.setenv("CORS_ORIGINS", "https://review.example")
+    with (
+        patch("src.presentation.composition.get_provider", return_value=MockGateway()),
+        patch("src.presentation.composition.MarkdownDigestWriter",
+              side_effect=AssertionError("API must not construct a report writer")),
+        TestClient(create_app()) as http_client,
+    ):
+        yield http_client
+
+
+def test_triage_review_and_digest_show_same_recorded_edit(client: TestClient, tmp_path: Path) -> None:
+    # Given
+    assert client.get("/health").json() == {"status": "ok"}
+    triage = client.post("/triage")
+    assert triage.status_code == 200
+    path = tmp_path / "morning_report.md"
+    path.write_text("Existing report", encoding="utf-8")
+    first = triage.json()[0]
+    assert first["priority"] == "Urgent"
+    assert first["draft"]["knowledge_chunks"]
+
+    # When
+    reviewed = client.post(
+        f"/emails/{first['email_id']}/review",
+        json={"status": "edited", "edited_reply": "We have opened an incident."},
+    )
+    report = client.post("/digest")
+
+    # Then
+    assert reviewed.json() == {
+        "email_id": first["email_id"], "status": "edited", "edited_reply": "We have opened an incident.",
+    }
+    assert report.status_code == 200
+    assert report.headers["content-type"].startswith("application/json")
+    digest = report.json()
+    assert "12 messages" in digest["summary"]
+    assert digest["counts"] == {"unread": 11, "approved": 0, "edited": 1, "skipped": 0}
+    assert digest["emails"][0] == {
+        "subject": first["subject"], "priority": "Urgent", "sentiment": "Negative",
+        "drafting_status": "drafted", "status": "edited",
+        "edited_reply": "We have opened an incident.",
+    }
+    assert path.read_text(encoding="utf-8") == "Existing report"
+    assert all(item["email_id"] != first["email_id"] for item in client.post("/triage").json())
+
+
+def test_invalid_reviews_preserve_inbox_state(client: TestClient) -> None:
+    # Given
+    first = client.post("/triage").json()[0]
+    path = f"/emails/{first['email_id']}/review"
+
+    # When
+    unknown = client.post("/emails/unknown/review", json={"status": "approved"})
+    missing_text = client.post(path, json={"status": "edited"})
+    unsupported = client.post(path, json={"status": "unread"})
+
+    # Then
+    assert [unknown.status_code, missing_text.status_code, unsupported.status_code] == [404, 422, 422]
+    assert client.post("/triage").json()[0]["status"] == "unread"
+
+
+@pytest.mark.parametrize("origin", ["http://localhost:8080", "https://review.example"])
+def test_cors_preflight_allows_configured_origin(client: TestClient, origin: str) -> None:
+    # Given a frontend origin supported by the app
+    # When
+    response = client.options(
+        "/triage",
+        headers={"Origin": origin, "Access-Control-Request-Method": "POST",
+                 "Access-Control-Request-Headers": "content-type"},
+    )
+
+    # Then
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == origin
+
+
+def test_provider_failure_returns_bad_gateway(client: TestClient) -> None:
+    # Given
+    error = LLMGatewayError("provider unavailable")
+
+    # When
+    with patch.object(MockGateway, "classify", side_effect=error):
+        response = client.post("/triage")
+
+    # Then
+    assert response.status_code == 502
+    assert response.json() == {"detail": "provider unavailable"}

@@ -4,6 +4,8 @@ from ..domain.models.draft_reply import DraftReply
 from ..domain.models.drafting_result import DraftingResult
 from ..domain.models.drafting_status import DraftingStatus
 from ..domain.models.email import Email
+from ..domain.models.triaged_email import TriagedEmail
+from ..domain.ports.inbox_repository import InboxRepository
 from ..domain.ports.knowledge_retriever import KnowledgeRetriever
 from ..domain.ports.llm_gateway import LLMGateway
 
@@ -16,6 +18,7 @@ class TriageService:
     ) -> None:
         self._gateway = gateway
         self._retriever = retriever
+        self._results: dict[str, TriagedEmail] = {}
 
     def classify_email(self, email: Email) -> ClassificationResult:
         """Return the email's priority and sentiment."""
@@ -35,3 +38,16 @@ class TriageService:
 
         reply = DraftReply(email.id, self._gateway.draft(email, chunks), chunks)
         return DraftingResult(DraftingStatus.DRAFTED, reply)
+
+    def triage_unread(self, repository: InboxRepository) -> list[TriagedEmail]:
+        """Triage unread messages and publish the results after the entire batch succeeds."""
+        results = []
+        for email in repository.list_unread():
+            classification = self.classify_email(email)
+            results.append(TriagedEmail(email, classification, self.draft_reply(email, classification)))
+        self._results.update((result.email.id, result) for result in results)
+        return results
+
+    def results(self) -> dict[str, TriagedEmail]:
+        """Return a snapshot of the last successful result for each triaged email."""
+        return self._results.copy()

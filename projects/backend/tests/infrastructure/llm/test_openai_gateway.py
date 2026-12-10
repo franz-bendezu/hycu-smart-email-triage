@@ -4,11 +4,12 @@ from unittest.mock import patch
 
 import pytest
 
+from src.domain.models.digest_data import DigestData
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.domain.models.classification_result import ClassificationResult
 from src.domain.models.email import Email
 from src.infrastructure.llm.openai_gateway import OpenAIGateway
-from src.infrastructure.llm.prompts import build_classification_prompt, build_email_prompt
+from src.infrastructure.llm.prompts import build_classification_prompt, build_email_prompt, build_summary_prompt
 
 
 def test_classifies_with_chat_completions() -> None:
@@ -57,3 +58,19 @@ def test_draft_sends_shared_grounded_prompt() -> None:
     payload = post.call_args.args[2]
     assert payload["messages"][0]["content"] == build_email_prompt(email, chunks)
     assert draft == "Grounded reply"
+
+
+
+def test_summarize_uses_shared_digest_prompt() -> None:
+    # Given
+    gateway = OpenAIGateway("test-token", "gpt-4o-mini")
+    response = {"choices": [{"message": {"content": "Morning overview"}}]}
+
+    # When
+    with patch("src.infrastructure.llm.openai_gateway.post_json", return_value=response) as post:
+        summary = gateway.summarize(DigestData(()))
+
+    # Then
+    payload = post.call_args.args[2]
+    assert payload["messages"][0]["content"] == build_summary_prompt(DigestData(()))
+    assert summary == "Morning overview"

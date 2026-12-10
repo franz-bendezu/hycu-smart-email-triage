@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from typing import Protocol
 
 from ..models.classification_result import ClassificationResult
+from ..models.digest_data import DigestData
 from ..models.email import Email
 
 
@@ -19,4 +20,8 @@ class LLMGateway(Protocol):
 
     def draft(self, email: Email, knowledge_chunks: Sequence[str]) -> str:
         """Generate a reply grounded in the supplied excerpts."""
+        ...
+
+    def summarize(self, digest_data: DigestData) -> str:
+        """Generate a morning digest summary from the supplied data."""
         ...

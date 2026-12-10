@@ -19,6 +19,9 @@ class FakeInbox:
     def list_unread(self) -> list[Email]:
         return [self.email] if self.email.status is EmailStatus.UNREAD else []
 
+    def list_all(self) -> list[Email]:
+        return [self.email]
+
     def get(self, email_id: str) -> Email:
         if email_id != self.email.id:
             raise EmailNotFoundError(email_id)

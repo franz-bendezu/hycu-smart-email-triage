@@ -11,6 +11,10 @@ class InboxRepository(Protocol):
         """Return the messages currently marked unread."""
         ...
 
+    def list_all(self) -> list[Email]:
+        """Return all messages, including reviewed messages."""
+        ...
+
     def get(self, email_id: str) -> Email:
         """Return a message or raise EmailNotFoundError."""
         ...

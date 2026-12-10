@@ -1,6 +1,9 @@
 """Test offline classifications against the sample inbox."""
 import pytest
 
+from src.domain.models.digest_data import DigestData
+from src.domain.models.digest_email import DigestEmail
+from src.domain.models.email_status import EmailStatus
 from src.application.triage_service import TriageService
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.infrastructure.inbox.json_inbox_repository import JsonInboxRepository
@@ -28,8 +31,8 @@ def test_mock_reports_unsupported_prompt() -> None:
     gateway = MockGateway()
 
     # When / Then
-    with pytest.raises(LLMGatewayError, match="classification and reply prompts"):
-        gateway.generate("#summary\nSummarize the inbox")
+    with pytest.raises(LLMGatewayError, match="classification, reply, and summary prompts"):
+        gateway.generate("#unknown\nUnsupported task")
 
 
 
@@ -49,3 +52,21 @@ def test_mock_drafts_deterministically_from_indexed_policy() -> None:
     assert first.draft is not None
     assert "## Checkout incidents" in first.draft.knowledge_chunks[0]
     assert "on-call operations team" in first.draft.text
+
+
+
+def test_mock_summarizes_recorded_counts() -> None:
+    # Given
+    data = DigestData((
+        DigestEmail("First unread", EmailStatus.UNREAD),
+        DigestEmail("Second unread", EmailStatus.UNREAD),
+        DigestEmail("Reviewed", EmailStatus.APPROVED),
+        DigestEmail("Edited", EmailStatus.EDITED),
+    ))
+
+    # When
+    summary = MockGateway().summarize(data)
+
+    # Then
+    assert "4 messages" in summary
+    assert "2 unread" in summary and "1 approved, 1 edited, and 0 skipped" in summary

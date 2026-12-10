@@ -8,6 +8,7 @@ from src.application.triage_service import TriageService
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.domain.models.classification_result import ClassificationResult
 from src.domain.models.email import Email
+from src.domain.ports.inbox_repository import InboxRepository
 from src.domain.ports.knowledge_retriever import KnowledgeRetriever
 from src.domain.ports.llm_gateway import LLMGateway
 
@@ -107,3 +108,39 @@ def test_drafting_propagates_provider_failure(email: Email) -> None:
     # When / Then
     with pytest.raises(LLMGatewayError, match="provider unavailable"):
         TriageService(gateway, retriever).draft_reply(email, ClassificationResult("Urgent", "Neutral"))
+
+
+def test_failed_batch_preserves_previous_triage_snapshot(email: Email) -> None:
+    # Given
+    gateway = create_autospec(LLMGateway, instance=True)
+    gateway.classify.return_value = ClassificationResult("FYI", "Neutral")
+    repository = create_autospec(InboxRepository, instance=True)
+    repository.list_unread.return_value = [email]
+    service = TriageService(gateway)
+    previous = service.triage_unread(repository)
+    repository.list_unread.return_value = [email, email]
+    gateway.classify.side_effect = [ClassificationResult("Newsletter", "Neutral"), LLMGatewayError("offline")]
+
+    # When / Then
+    with pytest.raises(LLMGatewayError, match="offline"):
+        service.triage_unread(repository)
+    assert service.results() == {email.id: previous[0]}
+
+
+def test_successful_batch_retains_reviewed_email_in_snapshot(email: Email) -> None:
+    # Given
+    gateway = create_autospec(LLMGateway, instance=True)
+    gateway.classify.return_value = ClassificationResult("FYI", "Neutral")
+    repository = create_autospec(InboxRepository, instance=True)
+    repository.list_unread.return_value = [email]
+    service = TriageService(gateway)
+    first = service.triage_unread(repository)
+    repository.list_unread.return_value = []
+
+    # When
+    latest = service.triage_unread(repository)
+    snapshot = service.results()
+
+    # Then
+    assert latest == []
+    assert snapshot == {email.id: first[0]}
