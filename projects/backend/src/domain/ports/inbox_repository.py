@@ -3,6 +3,7 @@ from typing import Protocol
 from uuid import UUID
 
 from ..models.email import Email
+from ..models.report_coverage import ReportCoverage
 
 
 class InboxRepository(Protocol):
@@ -30,4 +31,8 @@ class InboxRepository(Protocol):
 
     def apply_label(self, email_id: UUID, label: str) -> None:
         """Apply one supported priority label to an existing email."""
+        ...
+
+    def report_coverage(self) -> ReportCoverage | None:
+        """Return reporting coverage for the most recent inbox selection, if applicable."""
         ...

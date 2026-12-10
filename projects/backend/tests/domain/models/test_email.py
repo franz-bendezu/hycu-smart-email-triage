@@ -1,4 +1,5 @@
 """Test email defaults and preservation of incoming content."""
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
@@ -47,3 +48,22 @@ def test_email_rejects_invalid_review(status: str, reply: str | None) -> None:
     with pytest.raises(InvalidReviewError):
         email.with_review(status, reply)
     assert email.status is EmailStatus.UNREAD
+
+
+@pytest.mark.parametrize("reply", [None, " \n "])
+def test_direct_construction_rejects_edited_email_without_reply(reply: str | None) -> None:
+    # Given an email and an incomplete edit
+    original = make_email("sender@example.com", "Hello", "Original", datetime.now(timezone.utc))
+
+    # When / Then
+    with pytest.raises(InvalidReviewError, match="nonblank reply"):
+        replace(original, status=EmailStatus.EDITED, edited_reply=reply)
+
+
+def test_email_requires_an_aware_received_timestamp() -> None:
+    # Given a timestamp without a timezone
+    received_at = datetime(2026, 12, 10)
+
+    # When / Then
+    with pytest.raises(ValueError, match="timezone"):
+        make_email("sender@example.com", "Hello", "Original", received_at)

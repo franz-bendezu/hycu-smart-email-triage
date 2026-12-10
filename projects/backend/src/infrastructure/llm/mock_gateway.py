@@ -88,7 +88,8 @@ def _draft_from_prompt(instructions: str) -> str:
 def _summarize_digest(data: str) -> str:
     """Summarize the recorded inbox counts without external services."""
     try:
-        counts = json.loads(data)["counts"]
+        payload = json.loads(data)
+        counts = payload["counts"]
         unread = counts["unread"]
         approved = counts["approved"]
         edited = counts["edited"]
@@ -97,7 +98,14 @@ def _summarize_digest(data: str) -> str:
     except (ValueError, KeyError, TypeError):
         raise LLMGatewayError("Mock summarization requires inbox counts") from None
 
-    return (
+    summary = (
         f"The inbox contains {total} messages. "
         f"**{unread} unread**, {approved} approved, {edited} edited, and {skipped} skipped."
     )
+    points = [
+        f"- {row['source_excerpt'].splitlines()[0]}"
+        for row in payload.get("emails", []) if row.get("source_excerpt")
+    ]
+    if points:
+        summary += "\n\n### Key points\n\n" + "\n".join(points)
+    return summary

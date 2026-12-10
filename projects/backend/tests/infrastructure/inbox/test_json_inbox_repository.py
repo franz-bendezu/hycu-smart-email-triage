@@ -154,3 +154,20 @@ def test_replaces_priority_label_without_writing_fixture(tmp_path: Path) -> None
     assert repository.get(email.id).priority_label is Priority.FYI
     assert repository.get(email.id).status is EmailStatus.UNREAD
     assert path.read_bytes() == fixture
+
+
+def test_fixture_preserves_a_valid_existing_edit(tmp_path: Path) -> None:
+    # Given an edited fixture record
+    record = json.loads(_SAMPLE.read_text(encoding="utf-8"))[0]
+    path = tmp_path / "emails.json"
+    path.write_text(
+        json.dumps([record | {"status": "edited", "edited_reply": "Revised reply"}]),
+        encoding="utf-8",
+    )
+
+    # When
+    email, = JsonInboxRepository(path).list_all()
+
+    # Then
+    assert email.status is EmailStatus.EDITED
+    assert email.edited_reply == "Revised reply"

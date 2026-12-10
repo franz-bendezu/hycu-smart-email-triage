@@ -29,7 +29,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             )
             return 0
         triage.triage_unread(inbox)
-        report = digest.generate_digest(triage.results())
+        report = digest.generate_digest(triage.results(), triage.coverage())
         snapshot_path = export_digest(report, repository, writer)
     except (OSError, LLMGatewayError, InvalidClassificationError, InboxProviderError) as error:
         print(f"Unable to finish: {error}", file=sys.stderr)

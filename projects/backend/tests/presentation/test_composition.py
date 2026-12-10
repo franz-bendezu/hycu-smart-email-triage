@@ -9,7 +9,7 @@ def test_cli_session_info_resolves_provider_override_and_gmail_limits() -> None:
     # Given
     settings = {
         "INBOX_PROVIDER": " Gmail ", "LLM_PROVIDER": "mock",
-        "GMAIL_MAX_MESSAGES": "20", "GMAIL_LOOKBACK_DAYS": "14",
+        "GMAIL_MAX_MESSAGES": "20", "DIGEST_TIME_ZONE": "America/Lima", "DIGEST_CUTOFF_TIME": "07:30",
         "OPENAI_API_KEY": "not rendered",
     }
 
@@ -18,4 +18,4 @@ def test_cli_session_info_resolves_provider_override_and_gmail_limits() -> None:
         session = describe_cli_session("openai")
 
     # Then
-    assert session == SessionInfo("gmail", "openai", 20, 14)
+    assert session == SessionInfo("gmail", "openai", 20, "America/Lima", "07:30")

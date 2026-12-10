@@ -13,6 +13,8 @@ from ...domain.models.drafting_status import DraftingStatus
 from ...domain.models.email_status import EmailStatus
 from ...domain.models.morning_digest import MorningDigest
 from ...domain.models.priority import Priority
+from ...domain.models.report_coverage import ReportCoverage
+from ...domain.models.report_window import ReportWindow
 from ...domain.models.sentiment import Sentiment
 
 _HISTORY_PATH = Path(__file__).resolve().parents[3] / "data" / "digests"
@@ -32,7 +34,12 @@ class JsonDigestRepository:
             "generated_at": snapshot.generated_at.isoformat(),
             "summary": snapshot.digest.summary,
             "counts": data.counts,
-            "emails": [asdict(email) for email in data.emails],
+            "emails": [
+                {key: value for key, value in asdict(email).items() if key != "source_excerpt"}
+                for email in data.emails
+            ],
+            "coverage": _encode_coverage(data.coverage),
+            "processed_count": len(data.emails),
         }
         self._directory.mkdir(parents=True, exist_ok=True)
         path = self._directory / f"{snapshot.id}.json"
@@ -68,12 +75,41 @@ class JsonDigestRepository:
                     if row["drafting_status"] is not None else None
                 ),
                 edited_reply=row["edited_reply"],
+                draft_reply=row.get("draft_reply"),
             )
             for row in payload["emails"]
-        ))
+        ), _decode_coverage(payload.get("coverage")))
         if data.counts != payload["counts"]:
             raise ValueError("Digest snapshot counts do not match its email outcomes")
         return DigestSnapshot(
             stored_id, datetime.fromisoformat(payload["generated_at"]),
             MorningDigest(data, payload["summary"]),
         )
+
+
+def _encode_coverage(coverage: ReportCoverage) -> dict:
+    window = coverage.window
+    return {
+        "source": coverage.source,
+        "partial": coverage.partial,
+        "window": {
+            "start": window.start.isoformat(),
+            "end": window.end.isoformat(),
+            "time_zone": window.time_zone,
+        } if window else None,
+    }
+
+
+def _decode_coverage(payload: dict | None) -> ReportCoverage:
+    if payload is None:
+        return ReportCoverage("unspecified")
+    window = payload["window"]
+    return ReportCoverage(
+        payload["source"],
+        ReportWindow(
+            datetime.fromisoformat(window["start"]),
+            datetime.fromisoformat(window["end"]),
+            window["time_zone"],
+        ) if window else None,
+        payload["partial"],
+    )

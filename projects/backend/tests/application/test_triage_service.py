@@ -9,6 +9,8 @@ from src.domain.exceptions.inbox_provider_error import InboxProviderError
 from src.domain.exceptions.llm_gateway_error import LLMGatewayError
 from src.domain.models.classification_result import ClassificationResult
 from src.domain.models.email import Email
+from src.domain.models.report_coverage import ReportCoverage
+from src.domain.models.report_window import ReportWindow
 from src.domain.ports.inbox_repository import InboxRepository
 from src.domain.ports.knowledge_retriever import KnowledgeRetriever
 from src.domain.ports.llm_gateway import LLMGateway
@@ -117,6 +119,7 @@ def test_failed_batch_preserves_previous_triage_snapshot(email: Email) -> None:
     gateway = create_autospec(LLMGateway, instance=True)
     gateway.classify.return_value = ClassificationResult("FYI", "Neutral")
     repository = create_autospec(InboxRepository, instance=True)
+    repository.report_coverage.return_value = None
     repository.list_unread.return_value = [email]
     service = TriageService(gateway)
     previous = service.triage_unread(repository)
@@ -134,6 +137,7 @@ def test_successful_batch_retains_reviewed_email_in_snapshot(email: Email) -> No
     gateway = create_autospec(LLMGateway, instance=True)
     gateway.classify.return_value = ClassificationResult("FYI", "Neutral")
     repository = create_autospec(InboxRepository, instance=True)
+    repository.report_coverage.return_value = None
     repository.list_unread.return_value = [email]
     service = TriageService(gateway)
     first = service.triage_unread(repository)
@@ -153,6 +157,7 @@ def test_failed_priority_update_keeps_last_successful_snapshot(email: Email) -> 
     gateway = create_autospec(LLMGateway, instance=True)
     gateway.classify.return_value = ClassificationResult("FYI", "Neutral")
     repository = create_autospec(InboxRepository, instance=True)
+    repository.report_coverage.return_value = None
     repository.list_unread.return_value = [email]
     service = TriageService(gateway)
     previous = service.triage_unread(repository)
@@ -166,3 +171,26 @@ def test_failed_priority_update_keeps_last_successful_snapshot(email: Email) -> 
         service.triage_unread(repository)
     repository.apply_label.assert_called_once_with(email.id, "Newsletter")
     assert service.results() == {email.id: previous[0]}
+
+
+def test_gmail_triage_replaces_stale_session_results(email: Email) -> None:
+    # Given an earlier Gmail batch with a classified email
+    gateway = create_autospec(LLMGateway, instance=True)
+    gateway.classify.return_value = ClassificationResult("FYI", "Neutral")
+    repository = create_autospec(InboxRepository, instance=True)
+    coverage = ReportCoverage(
+        "gmail", ReportWindow(datetime(2026, 12, 9, 13, tzinfo=timezone.utc),
+                              datetime(2026, 12, 10, 13, tzinfo=timezone.utc), "America/Lima"),
+    )
+    repository.report_coverage.return_value = coverage
+    repository.list_unread.return_value = [email]
+    service = TriageService(gateway)
+    service.triage_unread(repository)
+    repository.list_unread.return_value = []
+
+    # When
+    service.triage_unread(repository)
+
+    # Then
+    assert service.results() == {}
+    assert service.coverage() == coverage

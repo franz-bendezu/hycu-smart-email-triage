@@ -7,6 +7,7 @@ from ..domain.ports.digest_writer import DigestWriter
 from ..domain.ports.inbox_repository import InboxRepository
 from ..infrastructure.inbox.gmail_limits import GmailLimits
 from ..infrastructure.inbox.provider import create_inbox_repository, inbox_provider_name
+from ..infrastructure.inbox.report_settings import report_cutoff
 from ..infrastructure.inbox.settings import inbox_settings
 from ..infrastructure.llm import get_provider, llm_provider_name
 from ..infrastructure.rag.tfidf_retriever import TfidfRetriever
@@ -53,5 +54,6 @@ def describe_cli_session(provider: str | None = None) -> SessionInfo:
     llm = llm_provider_name(provider, settings)
     if inbox == "gmail":
         limits = GmailLimits.from_settings(settings)
-        return SessionInfo(inbox, llm, limits.max_messages, limits.lookback_days)
+        cutoff = report_cutoff(settings)
+        return SessionInfo(inbox, llm, limits.max_messages, cutoff.zone.key, cutoff.at.isoformat(timespec="minutes"))
     return SessionInfo(inbox, llm)

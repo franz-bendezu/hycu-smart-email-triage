@@ -51,8 +51,6 @@ def _parse_email(record: object) -> Email:
         raise ValueError("Invalid external_identity") from error
 
     received_at = datetime.fromisoformat(record["received_at"].replace("Z", "+00:00"))
-    if received_at.utcoffset() is None:
-        raise ValueError("Email timestamp must include a timezone")
 
     return Email(
         id=UUID(record["id"]),
@@ -62,4 +60,5 @@ def _parse_email(record: object) -> Email:
         received_at=received_at,
         external_identity=identity,
         status=EmailStatus(record["status"]),
+        edited_reply=record.get("edited_reply"),
     )

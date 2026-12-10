@@ -6,6 +6,7 @@ from ..domain.models.draft_reply import DraftReply
 from ..domain.models.drafting_result import DraftingResult
 from ..domain.models.drafting_status import DraftingStatus
 from ..domain.models.email import Email
+from ..domain.models.report_coverage import ReportCoverage
 from ..domain.models.triaged_email import TriagedEmail
 from ..domain.ports.inbox_repository import InboxRepository
 from ..domain.ports.knowledge_retriever import KnowledgeRetriever
@@ -21,6 +22,7 @@ class TriageService:
         self._gateway = gateway
         self._retriever = retriever
         self._results: dict[UUID, TriagedEmail] = {}
+        self._coverage: ReportCoverage | None = None
 
     def classify_email(self, email: Email) -> ClassificationResult:
         """Return the email's priority and sentiment."""
@@ -49,9 +51,16 @@ class TriageService:
             results.append(TriagedEmail(email, classification, self.draft_reply(email, classification)))
         for result in results:
             repository.apply_label(result.email.id, result.classification.priority.value)
+        self._coverage = repository.report_coverage()
+        if self._coverage and self._coverage.window:
+            self._results.clear()
         self._results.update((result.email.id, result) for result in results)
         return results
 
     def results(self) -> dict[UUID, TriagedEmail]:
         """Return a snapshot of the last successful result for each triaged email."""
         return self._results.copy()
+
+    def coverage(self) -> ReportCoverage | None:
+        """Return coverage for the last successful triage batch."""
+        return self._coverage

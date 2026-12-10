@@ -17,3 +17,10 @@ class DigestEmail:
     sentiment: Sentiment | None = None
     drafting_status: DraftingStatus | None = None
     edited_reply: str | None = None
+    draft_reply: str | None = None
+    source_excerpt: str | None = None
+
+    @property
+    def review_reply(self) -> str | None:
+        """Show a human replacement in preference to the generated draft."""
+        return self.edited_reply if self.edited_reply is not None else self.draft_reply

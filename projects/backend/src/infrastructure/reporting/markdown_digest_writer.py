@@ -31,7 +31,16 @@ class MarkdownDigestWriter:
 
 
 def _render(digest: MorningDigest) -> str:
-    lines = ["# Morning Report", "", "## Summary", "", digest.summary, "", "## Inbox outcomes", ""]
+    coverage = digest.data.coverage
+    lines = ["# Morning Report", ""]
+    if coverage.window:
+        lines.append(f"**Reporting window:** {coverage.window.local_range()}")
+    elif coverage.source == "sample":
+        lines.append("**Source:** Sample inbox")
+    lines.append(f"**Processed:** {len(digest.data.emails)} emails")
+    if coverage.partial:
+        lines.append("**Coverage:** Partial — the message cap left eligible unread emails unprocessed.")
+    lines.extend(["", "## Summary", "", digest.summary, "", "## Inbox outcomes", ""])
     if digest.data.emails:
         lines.extend([
             "| Email | Priority | Sentiment | Drafting | Review | Edited reply |",
@@ -47,7 +56,20 @@ def _render(digest: MorningDigest) -> str:
             )
     else:
         lines.append("There are no email outcomes to report.")
-    return "\n".join(lines) + "\n"
+    replies = [email for email in digest.data.emails if email.review_reply is not None]
+    if replies:
+        lines.extend(["", "## Draft responses", ""])
+        for email in replies:
+            label = "Edited reply" if email.edited_reply is not None else "Generated draft"
+            lines.extend([
+                f"### {_cell(email.subject)}",
+                "",
+                f"{label} · Review: {email.status.value}",
+                "",
+                *(f"> {escape(line)}".rstrip() for line in (email.review_reply or "").splitlines()),
+                "",
+            ])
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def _cell(text: str) -> str:

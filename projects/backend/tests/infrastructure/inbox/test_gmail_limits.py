@@ -11,7 +11,7 @@ def test_applies_safe_defaults_when_unset() -> None:
     limits = GmailLimits.from_settings({})
 
     # Then
-    assert (limits.max_messages, limits.lookback_days, limits.max_body_chars) == (5, 7, 6000)
+    assert (limits.max_messages, limits.max_body_chars) == (5, 6000)
 
 
 @pytest.mark.parametrize("value", ["0", "-1", "all"])

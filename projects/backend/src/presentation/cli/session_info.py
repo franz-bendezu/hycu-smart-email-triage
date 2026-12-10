@@ -9,4 +9,5 @@ class SessionInfo:
     inbox_provider: str
     llm_provider: str
     gmail_max_messages: int | None = None
-    gmail_lookback_days: int | None = None
+    report_time_zone: str | None = None
+    report_cutoff_time: str | None = None

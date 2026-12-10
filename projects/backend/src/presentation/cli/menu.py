@@ -45,9 +45,9 @@ def run_menu(
             if choice == "0":
                 return
             if choice == "?":
-                _show_actions(console)
+                _show_actions(console, include_history=True)
             elif choice == "1":
-                message = "Running triage…"
+                message = "Analyzing unread emails…"
                 if not console.is_terminal:
                     console.print(message)
                 with console.status(message) if console.is_terminal else nullcontext():
@@ -62,21 +62,28 @@ def run_menu(
                 ]
                 if not pending:
                     console.print("No drafts awaiting review.")
-                    console.print("Next: 1 to run triage or 3 to preview the digest.")
+                    console.print("Next: 1 to analyze unread emails or 3 to view the morning report.")
                 else:
                     if review_drafts(pending, review, console):
                         preview = None
-                    console.print("Next: 3 to preview the digest with your review decisions.")
+                    if any(inbox.get(result.email.id).status is EmailStatus.UNREAD for result in pending):
+                        console.print("Choose 2 to review remaining drafts or 3 to view the morning report.")
+                    else:
+                        console.print("Next: 3 to view the morning report with your review decisions.")
             elif choice in ("3", "4", "5"):
+                coverage = triage.coverage()
+                if session.inbox_provider == "gmail" and coverage is None:
+                    console.print("Choose 1 to analyze unread emails before viewing or saving your Gmail report.")
+                    continue
                 if preview is None:
-                    message = "Generating digest…"
+                    message = "Preparing the morning report…"
                     if not console.is_terminal:
                         console.print(message)
                     with console.status(message) if console.is_terminal else nullcontext():
-                        preview = digest.generate_digest(triage.results())
+                        preview = digest.generate_digest(triage.results(), coverage)
                 if choice == "3":
                     _show_digest(console, preview)
-                    console.print("Next: 4 to save JSON or 5 to export Markdown.")
+                    console.print("Next: 5 to export the report as Markdown.")
                 elif choice == "4":
                     _, location = save_digest_snapshot(preview, repository)
                     console.print(literal(f"Digest snapshot written to {location}"), soft_wrap=True)
@@ -84,7 +91,7 @@ def run_menu(
                     writer.write(preview)
                     console.print("Morning report written to outputs/morning_report.md")
             else:
-                console.print("Choose a number from 0 to 5 or ? for the action list.")
+                console.print("Choose a displayed action, or press ? to see all actions.")
         except EOFError:
             return
         except (OSError, LLMGatewayError, InvalidClassificationError, InboxProviderError) as error:
@@ -99,30 +106,36 @@ def _show_start(console: Console, session: SessionInfo) -> None:
     )
     lines = [f"Inbox: {inbox}", f"Model provider: {llm}"]
     if session.inbox_provider == "gmail":
-        lines.append(f"Scope: Up to {session.gmail_max_messages} unread emails from the last {session.gmail_lookback_days} days.")
-        lines.append("Triage applies Gmail priority labels to the selected emails.")
+        lines.append(f"Scope: Up to {session.gmail_max_messages} unread emails per morning window.")
+        lines.append(f"Cutoff: {session.report_cutoff_time} ({session.report_time_zone})")
+        lines.append("Analyzing emails applies priority labels in Gmail.")
     if session.llm_provider == "openai":
-        lines.append("Triage sends selected email text to OpenAI for classification and drafting.")
+        lines.append("Analysis sends selected email text to OpenAI for classification and drafting.")
     console.print(Panel(literal("\n".join(lines)), title="Smart Email Triage", border_style="cyan"))
     _show_actions(console)
-    console.print("Start with 1 to run triage. Press ? anytime to show the actions.")
+    console.print("Start with 1 to analyze unread emails. Press ? to see all actions.")
 
 
-def _show_actions(console: Console) -> None:
+def _show_actions(console: Console, *, include_history: bool = False) -> None:
     actions = Table.grid(padding=(0, 2))
     actions.add_column(style="bold cyan")
     actions.add_column()
-    actions.add_row("Inbox", "1  Run triage    2  Review drafts")
-    actions.add_row("Report", "3  Preview digest    4  Save JSON    5  Export Markdown")
-    actions.add_row("Session", "0  Exit    ?  Show actions")
+    actions.add_row("Inbox", "1  Analyze unread emails")
+    actions.add_row("", "2  Review reply drafts")
+    actions.add_row("Report", "3  View morning report")
+    actions.add_row("", "5  Export readable report (Markdown)")
+    if include_history:
+        actions.add_row("History", "4  Save to report history (JSON)")
+    actions.add_row("Session", "0  Exit    ?  Show all actions")
     console.print(actions)
 
 
 def _show_triage(console: Console, results: list[TriagedEmail]) -> None:
     if not results:
         console.print("No unread emails matched this run.")
+        console.print("Next: 3 to view the morning report.")
         return
-    table = Table(title="Triage results", title_justify="left")
+    table = Table(title="Email analysis", title_justify="left")
     table.add_column("Email", ratio=3, overflow="fold")
     table.add_column("Priority")
     table.add_column("Sentiment")
@@ -134,13 +147,25 @@ def _show_triage(console: Console, results: list[TriagedEmail]) -> None:
         )
     console.print(table)
     drafts = sum(result.drafting.draft is not None for result in results)
-    console.print(f"Triaged {len(results)} unread emails. {drafts} ready for review.")
-    console.print("Next: 2 to review drafts." if drafts else "Next: 3 to preview the digest.")
+    email_label = "email" if len(results) == 1 else "emails"
+    console.print(f"Analyzed {len(results)} unread {email_label}.")
+    if drafts:
+        draft_label = "reply draft" if drafts == 1 else "reply drafts"
+        console.print(f"{drafts} {draft_label} ready for review. Next: 2 to review.")
+    else:
+        console.print("Next: 3 to view the morning report.")
 
 
 def _show_digest(console: Console, digest: MorningDigest) -> None:
     """Present the generated summary and recorded outcomes without writing files."""
-    console.print(Panel(literal(digest.summary), title="Morning Digest", border_style="cyan"))
+    console.print(Panel(literal(digest.summary), title="Morning Report", border_style="cyan"))
+    coverage = digest.data.coverage
+    if coverage.window:
+        console.print(literal(coverage.window.local_range()))
+    elif coverage.source == "sample":
+        console.print("Sample inbox")
+    qualifier = " · Partial report: message cap reached" if coverage.partial else ""
+    console.print(f"Processed: {len(digest.data.emails)} emails{qualifier}")
     console.print("Review counts: " + " · ".join(
         f"{status.value}: {count}" for status, count in digest.data.counts.items()
     ))
@@ -153,8 +178,9 @@ def _show_digest(console: Console, digest: MorningDigest) -> None:
     table.add_column("Review")
     for email in digest.data.emails:
         subject = literal(email.subject)
-        if email.edited_reply is not None:
-            subject.append("\nEdited reply: ")
-            subject.append_text(literal(email.edited_reply))
+        if email.review_reply is not None:
+            label = "Edited reply" if email.edited_reply is not None else "Draft reply"
+            subject.append(f"\n{label}: ")
+            subject.append_text(literal(email.review_reply))
         table.add_row(subject, email.priority.value if email.priority else "Untriaged", email.status.value)
     console.print(table)

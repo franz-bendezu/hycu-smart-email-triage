@@ -58,23 +58,30 @@ fails, run the setup command again.
 
 ## Limit Gmail triage
 
-The defaults are five messages per triage run, unread Inbox mail from the last
-seven days, and up to 6,000 body characters per email. To start with just one
-message, set these values in the backend `.env`:
+The default report cutoff is **08:00 America/Lima**, and Gmail triage searches
+the latest completed window between two local cutoffs. For example, when run
+at 10:00 a.m., the window starts at 8:00 a.m. yesterday and ends just before
+8:00 a.m. today. A message received at exactly the end of the window belongs
+to the next report. The report is generated on demand.
+
+Override these settings in the backend `.env`:
 
 ```dotenv
-GMAIL_MAX_MESSAGES=1
-GMAIL_LOOKBACK_DAYS=7
+DIGEST_TIME_ZONE=America/Lima
+DIGEST_CUTOFF_TIME=08:00
+GMAIL_MAX_MESSAGES=5
 GMAIL_MAX_BODY_CHARS=6000
 ```
 
-All three settings must be positive integers. Gmail uses the
-[`newer_than` search operator](https://support.google.com/mail/answer/7190?hl=en)
-for the lookback, and the adapter stops fetching messages once it fills the batch.
-The message cap applies to each triage action. With OpenAI, each message can
-trigger a classification and, if eligible, a draft request. A digest can make
-a separate summary request. These settings limit input volume, while OpenAI's
-project and key limits control usage and spend.
+Use an IANA time zone, a local time in `HH:MM` format, and positive integers
+for the two Gmail limits. Set `GMAIL_MAX_MESSAGES=1` for a smaller first run.
+If additional eligible mail remains after the cap, the report shows partial
+coverage and the number of messages processed.
+
+With OpenAI, each selected email can trigger one classification and, if
+eligible, one drafting request. Generating the digest makes one additional
+summary request using bounded excerpts. OpenAI's project and key limits
+control usage and spend.
 
 ## Verify the inbox
 
@@ -83,7 +90,7 @@ the OpenAI LLM sends prompt content, which can include email text, to OpenAI.
 Triage applies labels to the authorized Gmail mailbox, so use a test mailbox or
 messages you are ready to label.
 
-From `projects/backend/`, open the CLI and choose **1. Run triage**:
+From `projects/backend/`, open the CLI and choose **1. Analyze unread emails**:
 
 ```bash
 python -m src.presentation.cli --provider mock

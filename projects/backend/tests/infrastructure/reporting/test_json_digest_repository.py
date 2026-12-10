@@ -14,6 +14,8 @@ from src.domain.models.drafting_status import DraftingStatus
 from src.domain.models.email_status import EmailStatus
 from src.domain.models.morning_digest import MorningDigest
 from src.domain.models.priority import Priority
+from src.domain.models.report_coverage import ReportCoverage
+from src.domain.models.report_window import ReportWindow
 from src.domain.models.sentiment import Sentiment
 from src.infrastructure.reporting.json_digest_repository import JsonDigestRepository
 
@@ -86,3 +88,57 @@ def test_failed_publication_leaves_no_partial_snapshot(tmp_path: Path, snapshot:
         with pytest.raises(OSError, match="publish failed"):
             repository.save(snapshot)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_loads_older_snapshot_without_inventing_a_source(tmp_path: Path, snapshot: DigestSnapshot) -> None:
+    # Given an older archived structure without coverage or generated drafts
+    repository = JsonDigestRepository(tmp_path)
+    path = Path(repository.save(snapshot))
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload.pop("coverage")
+    payload.pop("processed_count")
+    for row in payload["emails"]:
+        row.pop("draft_reply")
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    # When
+    loaded = repository.load(snapshot.id)
+
+    # Then
+    assert loaded.digest.summary == snapshot.digest.summary
+    assert loaded.digest.data.coverage.source == "unspecified"
+    assert all(row.draft_reply is None for row in loaded.digest.data.emails)
+
+
+def test_saves_window_and_replies_without_raw_prompt_excerpts(tmp_path: Path, snapshot: DigestSnapshot) -> None:
+    # Given a completed Gmail snapshot with a draft
+    coverage = ReportCoverage("gmail", ReportWindow(
+        datetime(2026, 12, 9, 13, tzinfo=timezone.utc),
+        datetime(2026, 12, 10, 13, tzinfo=timezone.utc), "America/Lima",
+    ), partial=True)
+    row = replace(snapshot.digest.data.emails[0], draft_reply="Grounded reply", source_excerpt="Private body")
+    digest = MorningDigest(DigestData((row,), coverage), "Reply before noon.")
+    snapshot = replace(snapshot, digest=digest)
+    repository = JsonDigestRepository(tmp_path)
+
+    # When
+    path = Path(repository.save(snapshot))
+    saved = path.read_text(encoding="utf-8")
+    loaded = repository.load(snapshot.id)
+
+    # Then
+    assert "Private body" not in saved
+    assert loaded.digest.data.coverage == coverage
+    assert loaded.digest.data.emails[0].draft_reply == "Grounded reply"
+
+
+def test_default_history_path_is_outside_cli_outputs() -> None:
+    # Given the production repository with its default destination
+    repository = JsonDigestRepository()
+    digest_id = uuid4()
+
+    # When / Then
+    with pytest.raises(FileNotFoundError) as missing:
+        repository.load(digest_id)
+    expected = Path(__file__).resolve().parents[3] / "data" / "digests" / f"{digest_id}.json"
+    assert missing.value.filename == str(expected)

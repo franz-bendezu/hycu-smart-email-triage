@@ -9,6 +9,7 @@ from ...domain.models.email import Email
 from ...domain.models.email_status import EmailStatus
 from ...domain.models.external_email_identity import ExternalEmailIdentity
 from ...domain.models.priority import Priority
+from ...domain.models.report_coverage import ReportCoverage
 from ...domain.ports.inbox_repository import InboxRepository
 
 
@@ -58,6 +59,10 @@ class MemoryInboxRepository(InboxRepository):
         priority = Priority(label)
         with self._lock:
             self._emails[email_id] = replace(self._get(email_id), priority_label=priority)
+
+    def report_coverage(self) -> ReportCoverage | None:
+        """The sample inbox does not restrict its selection to a time window."""
+        return None
 
     def _insert(self, email: Email) -> None:
         if email.id in self._emails:

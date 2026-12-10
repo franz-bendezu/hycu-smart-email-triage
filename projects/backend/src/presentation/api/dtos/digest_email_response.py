@@ -18,3 +18,4 @@ class DigestEmailResponse(BaseModel):
     sentiment: Sentiment | None
     drafting_status: DraftingStatus | None
     edited_reply: str | None
+    draft_reply: str | None = None

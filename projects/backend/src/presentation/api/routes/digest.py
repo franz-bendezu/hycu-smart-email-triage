@@ -24,7 +24,7 @@ def create_digest_router(
     def generate_digest() -> DigestResponse:
         try:
             with workflow_lock:
-                result = digest.generate_digest(triage.results())
+                result = digest.generate_digest(triage.results(), triage.coverage())
         except LLMGatewayError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
         return DigestResponse.from_digest(result)
@@ -33,7 +33,7 @@ def create_digest_router(
     def save_digest() -> DigestSnapshotResponse:
         try:
             with workflow_lock:
-                result = digest.generate_digest(triage.results())
+                result = digest.generate_digest(triage.results(), triage.coverage())
                 snapshot, _ = save_digest_snapshot(result, repository_factory())
         except LLMGatewayError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error

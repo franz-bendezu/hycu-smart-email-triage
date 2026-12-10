@@ -107,7 +107,7 @@ def test_invalid_choice_no_drafts_and_end_of_input(
 
     # Then
     output = capsys.readouterr().out
-    assert "Choose a number from 0 to 5 or ?" in output
+    assert "Choose a displayed action, or press ? to see all actions." in output
     assert "No drafts awaiting review." in output
     assert list(tmp_path.iterdir()) == []
 
@@ -118,7 +118,7 @@ def test_shows_gmail_and_openai_scope_before_triage(
 ) -> None:
     # Given an interactive menu with its presentation settings supplied
     services = create_services("mock")
-    session = SessionInfo("gmail", "openai", 20, 7)
+    session = SessionInfo("gmail", "openai", 20, "America/Lima", "08:00")
 
     # When the operator views help and exits without triaging
     with patch("builtins.input", side_effect=["?", "0"]):
@@ -131,7 +131,57 @@ def test_shows_gmail_and_openai_scope_before_triage(
     output = capsys.readouterr().out
     assert "Inbox: Gmail" in output
     assert "Model provider: OpenAI" in output
-    assert "20 unread emails from the last 7 days" in output
-    assert "Triage applies Gmail priority labels" in output
+    assert "20 unread emails per morning window" in output
+    assert "Cutoff: 08:00 (America/Lima)" in output
+    assert "Analyzing emails applies priority labels in Gmail." in output
     assert "sends selected email text to OpenAI" in output
+    assert "1  Analyze unread emails" in output
+    assert "4  Save to report history (JSON)" in output
+    assert "5  Export readable report (Markdown)" in output
     assert "\x1b" not in output
+
+
+def test_gmail_report_actions_require_successful_analysis(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Given the Gmail menu has no successful triage batch
+    services = create_services("mock")
+    history = tmp_path / "digests"
+    report = tmp_path / "morning_report.md"
+    session = SessionInfo("gmail", "mock", 20, "America/Lima", "08:00")
+
+    # When the user tries to view, save, and export before analyzing
+    with (
+        patch.object(services[3], "generate_digest") as generate,
+        patch("builtins.input", side_effect=["3", "4", "5", "0"]),
+    ):
+        run_menu(
+            *services, JsonDigestRepository(history), MarkdownDigestWriter(report), session=session,
+        )
+
+    # Then
+    generate.assert_not_called()
+    assert capsys.readouterr().out.count("Choose 1 to analyze unread emails before") == 3
+    assert not history.exists()
+    assert not report.exists()
+
+
+
+def test_main_menu_keeps_history_in_all_actions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Given an interactive session
+    services = create_services("mock")
+    repository = JsonDigestRepository(tmp_path / "digests")
+    writer = MarkdownDigestWriter(tmp_path / "morning_report.md")
+
+    # When the operator opens the CLI and exits from the main menu
+    with patch("builtins.input", return_value="0"):
+        run_menu(*services, repository, writer, session=_SESSION)
+
+    # Then the main menu guides the user to view or export
+    output = capsys.readouterr().out
+    assert "3  View morning report" in output
+    assert "5  Export readable report (Markdown)" in output
+    assert "?  Show all actions" in output
+    assert "Save to report history" not in output

@@ -26,11 +26,19 @@ class Email:
     priority_label: Priority | None = None
 
     def __post_init__(self) -> None:
-        """Require a typed internal ID and a complete source identity."""
+        """Validate identity, receipt time, and the stored review state."""
         if not isinstance(self.id, UUID):
             raise ValueError("Internal email ID must be a UUID")
         if not isinstance(self.external_identity, ExternalEmailIdentity):
             raise ValueError("Email requires an external identity")
+        if self.received_at.utcoffset() is None:
+            raise ValueError("Email timestamp must include a timezone")
+        if not isinstance(self.status, EmailStatus):
+            raise InvalidReviewError("Email status must be a valid EmailStatus")
+        if self.status is EmailStatus.EDITED and (
+            not isinstance(self.edited_reply, str) or not self.edited_reply.strip()
+        ):
+            raise InvalidReviewError("An edit requires nonblank reply text")
 
     def with_review(
         self, status: EmailStatus | str, edited_reply: str | None = None
@@ -43,8 +51,6 @@ class Email:
 
         if outcome is EmailStatus.UNREAD:
             raise InvalidReviewError("Unread is not a review outcome")
-        if outcome is EmailStatus.EDITED and not (edited_reply and edited_reply.strip()):
-            raise InvalidReviewError("An edit requires nonblank reply text")
 
         return replace(
             self,

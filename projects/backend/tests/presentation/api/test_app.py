@@ -60,8 +60,11 @@ def test_triage_review_and_digest_show_same_recorded_edit(client: TestClient, tm
     assert digest["emails"][0] == {
         "subject": first["subject"], "priority": "Urgent", "sentiment": "Negative",
         "drafting_status": "drafted", "status": "edited",
-        "edited_reply": "We have opened an incident.",
+        "edited_reply": "We have opened an incident.", "draft_reply": first["draft"]["text"],
     }
+    assert digest["coverage"]["source"] == "sample"
+    assert digest["processed_count"] == 12
+    assert "Key points" in digest["summary"]
     assert path.read_text(encoding="utf-8") == "Existing report"
     assert all(item["email_id"] != first["email_id"] for item in client.post("/triage").json())
 

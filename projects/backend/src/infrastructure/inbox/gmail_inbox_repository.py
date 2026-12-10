@@ -1,5 +1,6 @@
 """Fetch Gmail messages and apply their priority labels."""
 from dataclasses import replace
+from datetime import datetime, timezone
 from uuid import UUID
 
 from google.auth.exceptions import GoogleAuthError
@@ -12,9 +13,12 @@ from ...domain.exceptions.inbox_provider_error import InboxProviderError
 from ...domain.models.email import Email
 from ...domain.models.email_status import EmailStatus
 from ...domain.models.priority import Priority
+from ...domain.models.report_cutoff import ReportCutoff
+from ...domain.models.report_coverage import ReportCoverage
 from .gmail_limits import GmailLimits
 from .gmail_message import parse_gmail_message
 from .memory_inbox_repository import MemoryInboxRepository
+from .report_settings import report_cutoff
 
 _MANAGED_PRIORITIES = {priority.value for priority in Priority}
 
@@ -22,10 +26,14 @@ _MANAGED_PRIORITIES = {priority.value for priority in Priority}
 class GmailInboxRepository(MemoryInboxRepository):
     """Use Gmail for mailbox operations and keep review state local."""
 
-    def __init__(self, client: Resource, limits: GmailLimits = GmailLimits()) -> None:
+    def __init__(
+        self, client: Resource, limits: GmailLimits = GmailLimits(), cutoff: ReportCutoff | None = None,
+    ) -> None:
         super().__init__()
         self._client = client
         self._limits = limits
+        self._cutoff = cutoff or report_cutoff({})
+        self._coverage = ReportCoverage("gmail")
         self._mailbox: str | None = None
         self._priority_labels: dict[str, str] | None = None
 
@@ -38,6 +46,8 @@ class GmailInboxRepository(MemoryInboxRepository):
         if not self._mailbox:
             raise InboxProviderError("Gmail did not return the authorized mailbox address")
 
+        window = self._cutoff.latest_window(datetime.now(timezone.utc))
+        query = f"after:{int(window.start.timestamp()) - 1} before:{int(window.end.timestamp())}"
         unread = []
         seen = {
             email.external_identity.external_id
@@ -49,7 +59,7 @@ class GmailInboxRepository(MemoryInboxRepository):
         while True:
             page = _execute(messages.list(
                 userId="me", labelIds=["INBOX", "UNREAD"],
-                q=f"newer_than:{self._limits.lookback_days}d",
+                q=query,
                 maxResults=min(self._limits.max_messages, 500), pageToken=page_token,
             ), "list unread inbox messages")
             for item in page.get("messages", []):
@@ -57,11 +67,19 @@ class GmailInboxRepository(MemoryInboxRepository):
                 if message_id in seen:
                     continue
                 seen.add(message_id)
-                message = _execute(
-                    messages.get(userId="me", id=message_id, format="full"),
-                    "read an unread message",
+                at_cap = len(unread) >= self._limits.max_messages
+                request = (
+                    messages.get(userId="me", id=message_id, format="full", fields="internalDate")
+                    if at_cap else messages.get(userId="me", id=message_id, format="full")
                 )
+                message = _execute(request, "read an unread message")
                 try:
+                    received_at = datetime.fromtimestamp(int(message["internalDate"]) / 1000, timezone.utc)
+                    if not window.contains(received_at):
+                        continue
+                    if at_cap:
+                        self._coverage = ReportCoverage("gmail", window, partial=True)
+                        return unread
                     email = parse_gmail_message(message, self._mailbox)
                     if len(email.body) > self._limits.max_body_chars:
                         email = replace(email, body=email.body[:self._limits.max_body_chars])
@@ -70,11 +88,14 @@ class GmailInboxRepository(MemoryInboxRepository):
                     raise InboxProviderError("Gmail returned an unread message that could not be decoded") from None
                 if email.status is EmailStatus.UNREAD:
                     unread.append(email)
-                if len(unread) >= self._limits.max_messages:
-                    return unread
             page_token = page.get("nextPageToken")
             if not page_token:
+                self._coverage = ReportCoverage("gmail", window)
                 return unread
+
+    def report_coverage(self) -> ReportCoverage:
+        """Return the Gmail window and cap outcome of the most recent selection."""
+        return self._coverage
 
     def apply_label(self, email_id: UUID, label: str) -> None:
         """Replace managed priority labels using the Gmail message ID."""

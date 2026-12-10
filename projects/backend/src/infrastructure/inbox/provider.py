@@ -6,6 +6,7 @@ from ...domain.ports.inbox_repository import InboxRepository
 from .gmail_limits import GmailLimits
 from .json_inbox_repository import JsonInboxRepository
 from .settings import inbox_settings
+from .report_settings import report_cutoff
 
 
 def inbox_provider_name(settings: Mapping[str, str | None]) -> str:
@@ -26,4 +27,5 @@ def create_inbox_repository() -> InboxRepository:
     from .gmail_inbox_repository import GmailInboxRepository
 
     limits = GmailLimits.from_settings(settings)
-    return GmailInboxRepository(create_gmail_client(settings.get("GMAIL_TOKEN_FILE")), limits)
+    cutoff = report_cutoff(settings)
+    return GmailInboxRepository(create_gmail_client(settings.get("GMAIL_TOKEN_FILE")), limits, cutoff)
