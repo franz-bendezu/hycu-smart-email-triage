@@ -2,6 +2,11 @@
 
 A local-first email assistant that triages unread messages, drafts replies grounded in a local knowledge base for human review, and generates a morning digest.
 
+## Final exam materials
+
+- [Presentation (PPTX)](docs/presentation/smart-email-triage.pptx)
+- [Demo screenshots and slide text](docs/presentation/slides.md)
+
 ## Monorepo layout
 
 - See [Architecture](docs/architecture.md) for the backend layers and email flow.
@@ -107,12 +112,24 @@ Set `CORS_ORIGINS` in the server environment to add comma-separated origins.
 
 ## Core prompts & debugging
 
-Development followed approved iterations. Prompts to the coding assistant asked
-it to implement one plan at a time, keep business rules in the domain, and verify
-each change with Given/When/Then tests. The [iteration logs](docs/plans/README.md)
-record the implementation prompts, issues, and verification commands.
+### Development prompts
 
-The application uses three prompt templates:
+These examples summarize the instructions given to the coding agent during the
+approved implementation iterations.
+
+| Iteration | What the coding agent was asked to do |
+| --- | --- |
+| Classification | Implement the model gateways and classification within the layered architecture. Verify provider selection and prompt delimiters with per-module Given/When/Then tests. [Plan 2](docs/plans/plan-2.md#prompt--debugging-log) |
+| Grounded drafting | Implement local TF-IDF retrieval and draft replies using matching knowledge-base sections. Verify drafting with the actual index. [Plan 3](docs/plans/plan-3.md#prompt--debugging-log) |
+| Morning report | Complete the on-demand report with a local cutoff, key points, and draft replies. Verify the sample report with the mock provider. [Plan 10](docs/plans/plan-10.md#prompt--debugging-log) |
+
+The [iteration logs](docs/plans/README.md) record the prompts, issues, fixes,
+and verification commands.
+
+### Application runtime prompts
+
+These [prompt templates](projects/backend/src/infrastructure/llm/prompts.py)
+are sent to the configured model while the app runs.
 
 | Prompt | What it asks the model to do |
 | --- | --- |
@@ -120,9 +137,20 @@ The application uses three prompt templates:
 | `#email` | Draft a reply for human review using the local policy excerpts retrieved for that email. |
 | `#summary` | Extract key points, deadlines, and next actions from bounded email excerpts while preserving recorded review outcomes. |
 
-A live OpenAI batch failed because asking for JSON in the prompt sometimes
-produced a response the parser could not read. The fix enabled JSON mode for
-classification and kept label validation in the domain. A rerun classified all
-12 sample emails and produced matching Markdown and JSON reports. The detailed
-notes are in [Plan 2](docs/plans/plan-2.md#live-openai-classification-format),
-[Plan 3](docs/plans/plan-3.md), and [Plan 10](docs/plans/plan-10.md).
+### Debugging, refinements, and verification
+
+Each implemented plan records its original prompt, issues, fixes, and verification
+in a **Prompt & Debugging Log**. When a plan needed follow-up work, its log added
+subsections for those refinements. The examples below span provider debugging,
+domain modeling, presentation design, and end-to-end verification.
+
+| Plan | What changed and how it was verified |
+| --- | --- |
+| [Plan 2 · OpenAI classification](docs/plans/plan-2.md#live-openai-classification-format) | A live batch failed to parse a classification response. Enabled JSON mode for classification, kept domain label validation, and reran all 12 sample emails successfully. |
+| [Plan 3 · Classification and drafting enums](docs/plans/plan-3.md#domain-enums) | Introduced domain enums for priority, sentiment, and drafting status. Tests checked enum identity and preserved the existing text values. |
+| [Plan 4 · Digest and presentation boundaries](docs/plans/plan-4.md#json-api-and-cli-report-export) | Returned a typed digest from the application, mapped it to JSON in the API, and kept Markdown export in the CLI. Tests verified that API responses include edited replies and that the API leaves Markdown export to the CLI. |
+| [Plan 5 · Report history](docs/plans/plan-5.md#explicit-api-snapshot-save) | Added an explicit API action to save a structured snapshot and shared the snapshot use case with the CLI. Kept Markdown export in the CLI workflow. |
+| [Plan 10 · Morning report](docs/plans/plan-10.md#prompt--debugging-log) | Implemented the report window, key points, and draft replies, then refined storage, cutoff configuration, CLI guidance, and domain validation. The log records tests and live Gmail and OpenAI checks alongside the repeatable mock run. |
+
+See the [implementation plans index](docs/plans/README.md) for the full iteration
+history and verification commands.
